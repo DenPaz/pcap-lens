@@ -2998,7 +2998,7 @@
     "worldmap": "node scripts/world-map.mjs"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.10.0",
+    "@anthropic-ai/sdk": "^1.14.0",
     "@eslint/js": "^10.0.1",
     "@types/mocha": "^10.0.10",
     "@types/node": "^20.19.43",
@@ -3018,7 +3018,7 @@
     "pngjs": "7.0.0",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.74.0",
     "world-atlas": "2.0.2"
   },
   "packageManager": "pnpm@12.16.1"
