@@ -509,6 +509,11 @@
   }
 
   function renderCaptures() {
+    // A redraw (the targets' answer arriving, a run starting or ending) keeps
+    // the focus on the same control: it went to the page, so Tab began at the top.
+    const active = document.activeElement;
+    const focused =
+      active && capturesBox.contains(active) ? active.getAttribute("aria-label") : null;
     const body = h("tbody");
     const items = listed();
     items.forEach((file, pos) => {
@@ -572,6 +577,9 @@
       body,
     ]);
     capturesBox.replaceChildren(table);
+    if (focused) {
+      kit.focusFirst(capturesBox.querySelector(`[aria-label="${window.CSS.escape(focused)}"]`));
+    }
     moreCount.textContent = moreText();
     updateActions();
   }

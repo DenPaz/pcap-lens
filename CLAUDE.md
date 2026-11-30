@@ -273,7 +273,10 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   the focus to the next rule's Remove, else the one above, else Add Rule,
   and a capture moved or removed in Replay keeps it on the same button,
   the other arrow at an end, another Remove or Add Captures…, each with
-  an announcement; they redrew the list and left it on the page); `main.js` = the editor's entry, an ES module (`<script
+  an announcement; they redrew the list and left it on the page; Replay's
+  `renderCaptures` also keeps the focused control's `aria-label` across any
+  redraw, since the targets' answer, late on macOS CI, redrew the list under
+  the focus); `main.js` = the editor's entry, an ES module (`<script
 type="module" nonce>`: imports inherit the nonce, and VS Code's resource
   server allows the CORS fetch) that imports `viewer/*.js`, one module per
   part of the UI (`core` = shared state, constants, element lookups and

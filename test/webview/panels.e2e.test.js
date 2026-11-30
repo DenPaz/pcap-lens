@@ -2936,6 +2936,8 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       const log = [];
       /** What a Load Setup… answers (set by the test). */
       let setupToLoad = null;
+      /** The last targets answer (posted again to redraw the list). */
+      let lastTargets = null;
       // A stand-in for ReplayPanel (src/panels/replayPanel.ts).
       await page.exposeFunction("__toHost", async (raw) => {
         const msg = JSON.parse(raw);
@@ -2964,7 +2966,10 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
         } else if (msg.type === "targets") {
           const params = { filter: filter(msg.scope), capture: msg.capture, files: msg.files };
           replay.request("replay_targets", params, { timeoutMs: 0 }).then(
-            (res) => post({ type: "targets", ...res }),
+            (res) => {
+              lastTargets = res;
+              return post({ type: "targets", ...res });
+            },
             (err) => post({ type: "error", where: "targets", message: err.message }),
           );
         } else if (msg.type === "start") {
@@ -3306,6 +3311,12 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       // (Back to the open capture alone, its destinations as before.)
       await page.click(`.replay-capture-list button[aria-label="Remove gone.pcap"]`);
       // The focus goes to another capture's Remove, then to Add Captures….
+      assert.ok(await focusedMatches(page, 'button[aria-label="Remove later.pcap"]'));
+      // An answer that redraws the list (the setup's targets, late on a slow
+      // machine: macOS CI) leaves the focus where it was.
+      await page.$eval(".replay-capture-list", (t) => t.setAttribute("data-old", ""));
+      await post({ type: "targets", ...lastTargets });
+      await page.waitForFunction(() => !document.querySelector(".replay-capture-list[data-old]"));
       assert.ok(await focusedMatches(page, 'button[aria-label="Remove later.pcap"]'));
       await page.keyboard.press("Enter");
       await page.waitForFunction(() => document.activeElement?.id === "replay-add-captures");
