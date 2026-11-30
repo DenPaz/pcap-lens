@@ -54,7 +54,7 @@ commit) that made it. The format follows
   button brings back the whole field. [1bd35ac]
 - TCP Stream Graph: a stream number can be typed, Next stops at the
   capture's last stream instead of stepping into empty ones, and a direction
-  that sent only acknowledgements says so instead of drawing empty axes.
+  that sent only acknowledgements says so instead of drawing empty axes. [3913033]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
@@ -66,6 +66,7 @@ commit) that made it. The format follows
 [82317fb]: https://github.com/DenPaz/pcap-lens/commit/82317fb
 [02811a3]: https://github.com/DenPaz/pcap-lens/commit/02811a3
 [1bd35ac]: https://github.com/DenPaz/pcap-lens/commit/1bd35ac
+[3913033]: https://github.com/DenPaz/pcap-lens/commit/3913033
 
 ## 0.38.0 — 2026-11-27
 
