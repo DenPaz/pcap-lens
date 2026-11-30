@@ -26,11 +26,12 @@ commit) that made it. The format follows
   [0b02403]
 - Statistics and VoIP Calls panels have a Stop button while tshark runs, so
   a slow report on a big capture can be stopped without closing the panel;
-  what was shown before stays.
+  what was shown before stays. [46d26cd]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
 [0b02403]: https://github.com/DenPaz/pcap-lens/commit/0b02403
+[46d26cd]: https://github.com/DenPaz/pcap-lens/commit/46d26cd
 
 ## 0.38.0 — 2026-11-27
 
