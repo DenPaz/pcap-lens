@@ -1830,7 +1830,17 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   too, measured with its drawing in it, since `.voip-flow:empty` is hidden),
   cut by the label font's measured character width (`panelkit.charWidth`;
   the guessed 7 px cut them too late). It follows the capture's
-  filter: `PcapEditorSession.onDidChangeFilter` → "reset".
+  filter: `PcapEditorSession.onDidChangeFilter` → "reset". `#app` is
+  `fixed-head` (as the statistics panel) and `.flow-scroll` takes what the
+  title and toolbar leave (`flex: 1 1 0`): with only `min-height` on
+  `#app`, flex beat the scroller's `height`, it grew to every row, the page
+  scrolled and `render` drew them all (the cap's ~384k SVG rows on a big
+  capture). Keys: ↑/↓, Page Up/Down (a screenful less one), Home/End and
+  Enter; ↑/↓ with nothing selected start at the first row drawn
+  (`state.firstShown`; it was packet 1 wherever the view was). A move onto
+  a row whose page hasn't come (`moveTo`) asks for it and keeps the index in
+  `state.pending` (the selection cleared meanwhile, so Enter waits), and the
+  page's arrival selects it: ↓ at a page's end did nothing.
 - **TCP stream graphs** (`tcp_graph {stream | frame}`, `TcpGraphPanel`,
   `tcpgraph.js`): one `-Y tcp.stream == N` pass (fields `_TCP_GRAPH_FIELDS`;
   FT_NONE flags like `tcp.analysis.retransmission` print 1 when set) parsed

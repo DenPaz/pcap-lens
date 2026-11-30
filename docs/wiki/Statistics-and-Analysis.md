@@ -55,6 +55,8 @@ applies its filter, and every card opens its full report.
 - **I/O Graph**: up to eight graphs of packets, bytes or a field's
   SUM/COUNT/MAX/MIN/AVG, as lines or bars, on a linear or log scale.
 - **Flow Graph**: the conversation between hosts as arrows over time.
+  Click a row or press `Enter` to go to its packet; the arrows, Page Up/Down
+  and Home/End move through the packets.
 
 ![TCP conversations grouped by hosts, each row with a chart of its traffic over time; a port scan's pair opened to its five connections](https://raw.githubusercontent.com/DenPaz/pcap-lens/main/media/screenshots/conversations.png)
 

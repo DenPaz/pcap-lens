@@ -7,6 +7,12 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- The flow graph drew every packet's row at once and scrolled the whole
+  panel, so on a big capture it was slow and its title and toolbar scrolled
+  away; it now scrolls inside the panel and draws only the rows on screen.
+
 ### Changed
 
 - Pickers open on the current choice, so Enter keeps it (time format,
@@ -60,6 +66,9 @@ commit) that made it. The format follows
   14"; two identical packets say why nothing is listed, with a Show All
   Fields button; and a pair that can't be read no longer leaves the
   previous pair's table under the error. [e08202e]
+- Flow Graph: Page Up/Down and Home/End move through the packets, ↓ moves
+  on past the rows read so far instead of stopping, and ↓ or ↑ with nothing
+  selected starts at the first packet on screen.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a

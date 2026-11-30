@@ -823,9 +823,10 @@ table.rules .empty-rules {
 /* Flow graph: endpoint columns, one arrow per packet. */
 .flow-scroll {
   position: relative;
-  flex: 1;
+  /* In #app.fixed-head: what the title and toolbar leave (its rows are
+     drawn for this height only). */
+  flex: 1 1 0;
   min-height: 200px;
-  height: calc(100vh - 120px);
   overflow: auto;
   border: 1px solid var(--border);
 }

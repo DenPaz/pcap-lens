@@ -4,8 +4,10 @@
  * display filter) between their endpoints, in capture order. One column per
  * endpoint (Source/Destination, in order of first appearance), one arrow per
  * packet, drawn only for the rows on screen (pages of arrows come from the
- * backend's flow_graph). Click or Enter goes to the packet. Text from the
- * capture only goes through textContent.
+ * backend's flow_graph). Click or Enter goes to the packet; the arrows,
+ * Page Up/Down and Home/End move the selection, also onto rows whose page
+ * hasn't come yet (it is asked for and the row selected when it lands).
+ * Text from the capture only goes through textContent.
  */
 (function () {
   "use strict";
@@ -35,6 +37,10 @@
     queryId: 0,
     /** @type {Map<number, {page: number, generation: number}>} */ queries: new Map(),
     /** @type {number | null} */ selected: null,
+    /** A row index moved to before its page came: selected when it lands. @type {number | null} */
+    pending: null,
+    /** The first row drawn: where ↓/↑ start when nothing is selected. */
+    firstShown: 0,
     loaded: false,
   };
 
@@ -72,6 +78,11 @@
     [header, body],
   );
   app.append(title, toolbar, notice, scroller);
+  // The title and toolbar stay put and the graph scrolls on its own. In a
+  // panel that only had a minimum height, the scroller grew to all its rows
+  // (flex beat its height), the page scrolled instead, and every row was
+  // drawn: hundreds of thousands of SVG rows on a big capture.
+  app.classList.add("fixed-head");
   refresh.addEventListener("click", () => reset());
 
   function reset() {
@@ -80,6 +91,8 @@
     state.requested.clear();
     state.loaded = false;
     state.selected = null;
+    state.pending = null;
+    state.firstShown = 0;
     notice.classList.add("hidden");
     statusText.textContent = "Reading the displayed packets…";
     request(0);
@@ -123,6 +136,12 @@
       state.pages.set(query.page, msg.page.rows);
       if (first) {
         layout();
+      }
+      const waiting = state.pending !== null ? arrowAt(state.pending) : undefined;
+      if (waiting) {
+        // The row a key moved to has come: select it (render draws it so).
+        state.pending = null;
+        state.selected = waiting.number;
       }
       render();
       if (first && state.total) {
@@ -186,6 +205,7 @@
       total: state.total,
       rowHeight: ROW,
     });
+    state.firstShown = win.first;
     body.style.height = `${win.virtualHeight}px`;
     svg.style.top = `${win.top}px`;
     svg.setAttribute("height", String(Math.max(1, win.count * ROW)));
@@ -305,26 +325,75 @@
   }
 
   scroller.addEventListener("keydown", (e) => {
-    if (!state.loaded || !state.total) {
+    if (!state.loaded || !state.total || e.altKey || e.ctrlKey || e.metaKey) {
       return;
     }
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const current = findIndex(state.selected);
-      const next =
-        current === null
-          ? 0
-          : Math.max(0, Math.min(state.total - 1, current + (e.key === "ArrowDown" ? 1 : -1)));
-      const arrow = arrowAt(next);
-      if (arrow) {
-        select(arrow.number, false);
-        scrollToIndex(next);
-      }
-    } else if (e.key === "Enter" && state.selected !== null) {
-      e.preventDefault();
-      vscode.postMessage({ type: "goto", frame: state.selected });
+    // Where a key starts: the selected row (or the one still on its way),
+    // else the first row on screen (it was the top of the list, wherever
+    // the view had been scrolled to).
+    const at = state.pending ?? findIndex(state.selected);
+    const from = at ?? state.firstShown;
+    /** @type {number} */
+    let next;
+    switch (e.key) {
+      case "ArrowDown":
+        next = at === null ? from : from + 1;
+        break;
+      case "ArrowUp":
+        next = at === null ? from : from - 1;
+        break;
+      case "PageDown":
+        next = from + pageRows();
+        break;
+      case "PageUp":
+        next = from - pageRows();
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = state.total - 1;
+        break;
+      case "Enter":
+        if (state.selected !== null) {
+          e.preventDefault();
+          vscode.postMessage({ type: "goto", frame: state.selected });
+        }
+        return;
+      default:
+        return;
     }
+    e.preventDefault();
+    moveTo(next);
   });
+
+  /** Rows a Page Up/Down moves: a screenful less one, so one row stays in view. */
+  function pageRows() {
+    const shown = Math.floor((scroller.clientHeight - header.offsetHeight) / ROW);
+    return Math.max(1, shown - 1);
+  }
+
+  /**
+   * Select the row at `index` (kept in range) and scroll it into view. A row
+   * whose page hasn't come yet is selected when it does: ↓ at the end of a
+   * page did nothing, and End or Page Down past the loaded pages could not
+   * have worked.
+   * @param {number} index
+   */
+  function moveTo(index) {
+    const target = Math.max(0, Math.min(state.total - 1, index));
+    const arrow = arrowAt(target);
+    if (arrow) {
+      state.pending = null;
+      state.selected = arrow.number;
+    } else {
+      // (Enter waits for it: it would have gone to the row moved from.)
+      state.pending = target;
+      state.selected = null;
+      request(Math.floor(target / PAGE));
+    }
+    scrollToIndex(target);
+  }
 
   /** @param {number | null} frame */
   function findIndex(frame) {

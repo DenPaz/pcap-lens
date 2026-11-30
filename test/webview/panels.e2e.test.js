@@ -1490,6 +1490,89 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     await client.request("set_filter", { expr: "" });
   });
 
+  test("flow graph: the keys move through every row, also rows not read yet", async () => {
+    // A stand-in with more rows than one page (200), answering a moment
+    // later, as the backend does: keys can reach rows whose page hasn't come.
+    const total = 450;
+    const { page, log } = await openGraphPanel("flowgraph.js", async (msg, reply) => {
+      if (msg.type === "ready") {
+        await reply({ type: "init", title: "Flow Graph · long.pcapng", filter: "" });
+      } else if (msg.type === "query") {
+        const rows = [];
+        for (let i = msg.offset; i < Math.min(total, msg.offset + msg.limit); i++) {
+          rows.push({
+            number: i + 1,
+            time: String(i / 1000),
+            from: i % 2,
+            to: (i + 1) % 2,
+            protocol: "UDP",
+            info: `datagram ${i + 1}`,
+          });
+        }
+        setTimeout(() => {
+          reply({
+            type: "page",
+            id: msg.id,
+            offset: msg.offset,
+            page: { total, nodes: ["10.0.0.1", "10.0.0.2"], more: 0, rows },
+          });
+        }, 40);
+      }
+    });
+    await page.waitForSelector(".flow-row");
+    assert.ok(await focusedMatches(page, ".flow-scroll"));
+    // Only the rows on screen are drawn: the graph scrolls inside the panel
+    // (it grew to every row's height, and drew them all).
+    const drawn = await page.$$eval(".flow-row", (gs) => gs.length);
+    assert.ok(drawn < 100, `${drawn} rows drawn`);
+    assert.equal(await page.isVisible(".panel-title"), true);
+    const selected = () =>
+      page.$eval(".flow-scroll", (el) => el.getAttribute("aria-activedescendant"));
+    const selectedIs = (frame) =>
+      page.waitForFunction(
+        (id) => document.querySelector(".flow-scroll").getAttribute("aria-activedescendant") === id,
+        `flow-row-${frame}`,
+      );
+
+    // Scrolled half-way down with nothing selected, ↓ starts at the first
+    // row on screen (it went back to packet 1).
+    await page.$eval(".flow-scroll", (el) => (el.scrollTop = 250 * 26));
+    await page.waitForSelector("#flow-row-260");
+    const first = await page.$eval(".flow-row", (g) => Number(g.dataset.frame));
+    assert.ok(first > 200, String(first));
+    await page.keyboard.press("ArrowDown");
+    await selectedIs(first);
+
+    // End reaches the last packet, whose page wasn't read: it is selected
+    // when it comes, and the view shows it.
+    await page.keyboard.press("End");
+    await selectedIs(total);
+    assert.equal(
+      await page.$eval(`#flow-row-${total}`, (g) => g.getAttribute("aria-posinset")),
+      String(total),
+    );
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await selected(), `flow-row-${total}`, "End stays on the last packet");
+    await page.keyboard.press("Home");
+    await selectedIs(1);
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await selected(), "flow-row-1");
+    // Page Down moves a screenful; repeated, it crosses into the next page.
+    await page.keyboard.press("PageDown");
+    await page.waitForFunction(
+      () => Number(document.querySelector(".flow-row.selected")?.dataset.frame) > 5,
+    );
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press("PageDown");
+    }
+    await page.waitForFunction(
+      () => Number(document.querySelector(".flow-row.selected")?.dataset.frame) > 200,
+    );
+    await page.keyboard.press("Enter");
+    const frame = await page.$eval(".flow-row.selected", (g) => Number(g.dataset.frame));
+    await expectLast(log, { type: "goto", frame });
+  });
+
   test("TCP stream graph: the four graphs, direction, stepping, go to packet", async () => {
     const { page, log, post } = await openGraphPanel("tcpgraph.js", async (msg, reply) => {
       // A stand-in for TcpGraphPanel (src/panels/tcpGraphPanel.ts).
