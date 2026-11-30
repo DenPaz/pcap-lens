@@ -74,6 +74,14 @@ body.panel #app {
   color: var(--vscode-descriptionForeground);
 }
 
+/* The statistics status line and its Stop button (while tshark runs). */
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 /* Statistics: the title, toolbars and status stay in view and the results
    (chart, map, table) scroll on their own, sideways too; a panel shorter
    than that scrolls as a whole. */

@@ -2210,7 +2210,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
   test("statistics busy bar: shown while tshark runs, filled as it reports, gone with the result", async () => {
     /** @type {(msg: any) => Promise<void>} */
     let answer = async () => undefined;
-    const { page } = await openGraphPanel("stats.js", async (msg, reply) => {
+    const { page, log } = await openGraphPanel("stats.js", async (msg, reply) => {
       if (msg.type === "ready") {
         await reply({ type: "init", kind: "expert", title: "Expert Information", filter: "" });
       } else if (msg.type === "query") {
@@ -2219,6 +2219,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     });
     await page.waitForSelector(".panel-busy.indeterminate:not(.hidden)");
     assert.equal(await page.textContent(".status"), "Running tshark…");
+    assert.ok(await page.isVisible("#stats-stop"), "Stop is offered while tshark runs");
     assert.equal(await page.getAttribute(".panel-busy", "aria-valuenow"), null);
     await answer({ type: "progress", fraction: 0.42 });
     await page.waitForSelector(".panel-busy:not(.indeterminate)[aria-valuenow='42']");
@@ -2239,6 +2240,29 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       },
     });
     await page.waitForSelector(".panel-busy.hidden", { state: "attached" });
+    assert.ok(await page.isHidden("#stats-stop"), "no Stop once the result is in");
+
+    // Stop: the run is cancelled, the status says so and the table stays.
+    await page.click(".toolbar button:has-text('Refresh')");
+    await page.waitForSelector("#stats-stop:not(.hidden)");
+    const running = await lastOfType(log, "query");
+    await page.focus("#stats-stop");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await lastMessage(log, (m) => m.type === "cancel"), {
+      type: "cancel",
+      id: running.id,
+    });
+    await answer({ type: "error", message: "Request cancelled", cancelled: true });
+    await page.waitForSelector("#stats-stop.hidden", { state: "attached" });
+    assert.equal(
+      await page.textContent(".status"),
+      "Stopped. The table below is from the run before.",
+    );
+    assert.equal(await page.$$eval("table.stats tbody tr", (trs) => trs.length), 1);
+    assert.ok(
+      await focusedMatches(page, "table.stats"),
+      "the focus left the hidden Stop button for the table",
+    );
     // The leftmost button is the primary one, as in every other table.
     assert.deepEqual(
       (
@@ -2246,6 +2270,31 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       ).slice(0, 3),
       ["Apply as Filter", "Prepare as Filter", "Go to Packet"],
     );
+  });
+
+  test("VoIP calls: Stop while the calls are read", async () => {
+    const { page, log, post } = await openGraphPanel("voip.js", async (msg, reply) => {
+      // A stand-in for VoipPanel that never answers "list" by itself.
+      if (msg.type === "ready") {
+        await reply({ type: "init", title: "VoIP Calls · big.pcap" });
+      }
+    });
+    await page.waitForSelector("#voip-stop:not(.hidden)");
+    assert.equal(await page.textContent(".status"), "Reading calls and media streams…");
+    await page.focus("#voip-stop");
+    await page.keyboard.press("Enter");
+    await lastOfType(log, "stopList");
+    // (VoipPanel cancels the request; its error comes back cancelled.)
+    await post({ type: "error", message: "Request cancelled", cancelled: true });
+    await page.waitForSelector("#voip-stop.hidden", { state: "attached" });
+    assert.equal(await page.textContent(".status"), "Stopped.");
+    assert.ok(await focusedMatches(page, "#voip-refresh"), "the focus went to Refresh");
+    // Refresh reads them again, and the answer hides Stop.
+    await page.click("#voip-refresh");
+    await page.waitForSelector("#voip-stop:not(.hidden)");
+    await post({ type: "calls", calls: [], streams: [], registrations: [], heuristic: false });
+    await page.waitForSelector("#voip-stop.hidden", { state: "attached" });
+    assert.match(await page.textContent(".status"), /^0 calls, 0 streams$/);
   });
 
   test("a long table draws only the rows on screen: scrolling, selecting, sorting, copying", async () => {

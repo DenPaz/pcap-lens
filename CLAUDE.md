@@ -949,7 +949,10 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   scrolled the buttons away with the page); `.panel-busy` (base.css's
   `.progress-bar`, fixed along the top) slides while a query runs and fills
   when the pass reports progress (StatsPanel forwards `onProgress` as
-  `progress {id, fraction}`; "Running tshark… 42%"). The table is a `grid`
+  `progress {id, fraction}`; "Running tshark… 42%"). `#stats-stop` (beside
+  the status in `.status-row`, shown while a query runs) posts `cancel`;
+  the cancelled answer then says "Stopped." (the table before stays), and a
+  focus on the button moves to the table when it hides. The table is a `grid`
   (`tabindex` 0, `aria-activedescendant` = the selected row's
   `stats-row-<index>` while it is drawn, rows `aria-selected`): ↑/↓,
   Home/End and the page keys move the selection (`tableKey`, through rows
@@ -2205,7 +2208,10 @@ style-src 'unsafe-inline'`: it holds untrusted packet text). Top 20 rows by
   `globalStorageUri/audio/<random>` (a `localResourceRoot`, removed with the
   panel) and posts its `asWebviewUri`; `panelHtml(…, {media: true})` adds
   `media-src cspSource`, so audio never goes through postMessage. The panel:
-  calls table, call flow (`lib.callFlow`: SIP rows plus one dashed row per
+  calls table (`#voip-stop` beside the status while the calls are read
+  posts `stopList`, which cancels `voip_calls`; a list replaced by a newer
+  one posts no error, so its cancel doesn't end the newer one's reading),
+  call flow (`lib.callFlow`: SIP rows plus one dashed row per
   linked stream; SIP rows go to their packet, RTP rows select the stream),
   streams table (a call's streams highlighted), analysis (summary, jitter
   chart with flagged packets, `lib.rtpProblems` as links). `voip.pcap`

@@ -79,6 +79,8 @@
     /** The graph whose filter or field the last query refused. @type {number | null} */
     badSeries: null,
     /** @type {any} */ table: null,
+    /** Stop was pressed for the run in progress (its cancel then says so). */
+    stopped: false,
     /** @type {{col: number, desc: boolean} | null} */ sort: null,
     /** @type {any} */ selected: null,
     queryId: 0,
@@ -136,6 +138,22 @@
   const toolbar = h("div", { class: "toolbar", role: "toolbar" });
   const actions = h("div", { class: "toolbar" });
   const status = h("div", { class: "status", role: "status" });
+  // Stops a tshark run that takes too long (a big capture's sequence check
+  // or session table): only closing the panel did.
+  const stopBtn = kit.withIcon(
+    h(
+      "button",
+      {
+        type: "button",
+        class: "secondary hidden",
+        id: "stats-stop",
+        title: "Stop tshark: the table shown stays as it was",
+      },
+      ["Stop"],
+    ),
+    "debug-stop",
+  );
+  const statusRow = h("div", { class: "status-row" }, [status, stopBtn]);
   const notice = h("div", { class: "notice error hidden", role: "alert" });
   const seriesBox = h("div", { class: "io-series hidden", role: "group", "aria-label": "Graphs" });
   const chartBox = h("div", { class: "chart hidden", tabindex: "0", "aria-label": "I/O graph" });
@@ -216,7 +234,13 @@
   }
   results.append(chartBox, legend, mapBox, tableBox);
   app.classList.add("fixed-head");
-  app.append(busy, title, toolbar, seriesBox, actions, notice, status, results);
+  app.append(busy, title, toolbar, seriesBox, actions, notice, statusRow, results);
+  stopBtn.addEventListener("click", () => {
+    if (state.pending !== null) {
+      state.stopped = true;
+      vscode.postMessage({ type: "cancel", id: state.pending });
+    }
+  });
 
   const applyBtn = iconButton("filter", "Apply as Filter", {
     title: "Apply this row as the display filter",
@@ -620,6 +644,13 @@
    */
   function setBusy(fraction) {
     busy.classList.toggle("hidden", fraction === false);
+    if (fraction === false && stopBtn.contains(document.activeElement)) {
+      // (Hidden, the button would leave the focus on the page.)
+      /** @type {HTMLElement | null} */ (
+        tableBox.querySelector("table.stats") ?? toolbar.querySelector("select, input, button")
+      )?.focus();
+    }
+    stopBtn.classList.toggle("hidden", fraction === false);
     busy.classList.toggle("indeterminate", fraction === null);
     if (typeof fraction === "number") {
       const percent = Math.round(Math.min(1, Math.max(0, fraction)) * 100);
@@ -638,6 +669,7 @@
     }
     const id = ++state.queryId;
     state.pending = id;
+    state.stopped = false;
     status.textContent = "Running tshark…";
     setBusy(null);
     notice.classList.add("hidden");
@@ -731,7 +763,13 @@
     } else if (msg.type === "error" && msg.id === state.pending) {
       state.pending = null;
       setBusy(false);
-      status.textContent = "";
+      status.textContent =
+        msg.cancelled && state.stopped
+          ? state.table
+            ? "Stopped. The table below is from the run before."
+            : "Stopped."
+          : "";
+      state.stopped = false;
       if (!msg.cancelled) {
         notice.textContent =
           typeof msg.series === "number" ? `Graph ${msg.series + 1}: ${msg.message}` : msg.message;

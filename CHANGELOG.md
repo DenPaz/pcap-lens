@@ -24,6 +24,9 @@ commit) that made it. The format follows
   Objects, flow and TCP graphs, VoIP calls, the packet window), and
   changing a statistics panel's type keeps the focus on the picker.
   [0b02403]
+- Statistics and VoIP Calls panels have a Stop button while tshark runs, so
+  a slow report on a big capture can be stopped without closing the panel;
+  what was shown before stays.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
