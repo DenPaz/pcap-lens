@@ -1408,6 +1408,30 @@ suite("webview lib: coloring", () => {
     assert.equal(lib.rowColors(undefined, coloring), null);
   });
 
+  test("gotoMiss: why Go to Packet found no row, and whether clearing the filter helps", () => {
+    assert.deepEqual(lib.gotoMiss(7, { filter: "dns", frames: 26, reading: false }), {
+      text: "Packet 7 is not displayed with the current filter.",
+      clear: true,
+    });
+    // It said "the current filter" with no filter at all.
+    assert.deepEqual(lib.gotoMiss(40, { filter: "", frames: 26, reading: false }), {
+      text: "There is no packet 40: the capture's packets are numbered 1 to 26.",
+      clear: false,
+    });
+    assert.deepEqual(lib.gotoMiss(40, { filter: "dns", frames: 26, reading: false }), {
+      text: "There is no packet 40: the capture's packets are numbered 1 to 26.",
+      clear: false,
+    });
+    assert.equal(
+      lib.gotoMiss(2, { filter: "", frames: 1, reading: false }).text,
+      "There is no packet 2: the capture has one packet.",
+    );
+    assert.deepEqual(lib.gotoMiss(5000, { filter: "", frames: 1200, reading: true }), {
+      text: "Packet 5,000 hasn't been read yet (1,200 so far): try again when it is.",
+      clear: false,
+    });
+  });
+
   test("filterAnnouncement: the matches out of every packet, or a cleared filter", () => {
     assert.equal(lib.filterAnnouncement("dns", 6, 26), "6 of 26 packets match the filter.");
     assert.equal(lib.filterAnnouncement("dns", 1, 26), "1 of 26 packets matches the filter.");

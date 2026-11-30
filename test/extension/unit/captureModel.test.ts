@@ -11,9 +11,11 @@ import {
   formatDateTime,
   isFrameRanges,
   nsToSeconds,
+  packetNumberProblem,
   parseCaptureTime,
   parseDateTime,
   parseDuration,
+  parsePacketNumber,
 } from "../../../src/captureModel";
 
 const S = 1_000_000_000n;
@@ -72,6 +74,36 @@ suite("live capture and editing helpers", () => {
       "nothing a file system refuses",
     );
     assert.match(captureFileName(["a", "b", "c", "d"], date), /^capture_a\+b\+c\+more_/);
+  });
+
+  test("packet numbers as typed: separators and # allowed, nothing else", () => {
+    assert.equal(parsePacketNumber("42"), 42);
+    assert.equal(parsePacketNumber(" 42 "), 42);
+    assert.equal(parsePacketNumber("#42"), 42);
+    assert.equal(parsePacketNumber("1,234,567"), 1234567);
+    assert.equal(parsePacketNumber("1 234"), 1234);
+    assert.equal(parsePacketNumber("1\u202f234"), 1234);
+    // (Number() read these as 0, 16, 1000 and 4.)
+    for (const text of ["", "0", "0x10", "1e3", "4.0", "-3", "abc", "12a"]) {
+      assert.equal(parsePacketNumber(text), undefined, text);
+    }
+  });
+
+  test("Go to Packet's box: quiet while empty, no limit while the capture is read", () => {
+    assert.equal(packetNumberProblem("", 26), undefined, "no error before anything is typed");
+    assert.equal(packetNumberProblem("  ", 26), undefined);
+    assert.equal(packetNumberProblem("12", 26), undefined);
+    assert.equal(packetNumberProblem("x", 26), "Type a packet number, such as 42");
+    assert.equal(packetNumberProblem("27", 26), "The capture's packets are numbered 1 to 26");
+    assert.equal(
+      packetNumberProblem("2000", 1500),
+      "The capture's packets are numbered 1 to 1,500",
+    );
+    assert.equal(packetNumberProblem("2", 1), "The capture has one packet: 1");
+    // Still indexing: the first batch's count isn't the last packet.
+    assert.equal(packetNumberProblem("5000", undefined), undefined);
+    // Compare with Packet: not the selected one.
+    assert.equal(packetNumberProblem("7", 26, 7), "That is the packet selected: type another one");
   });
 
   test("durations", () => {

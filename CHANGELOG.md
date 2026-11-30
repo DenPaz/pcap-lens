@@ -27,6 +27,10 @@ commit) that made it. The format follows
 - Statistics and VoIP Calls panels have a Stop button while tshark runs, so
   a slow report on a big capture can be stopped without closing the panel;
   what was shown before stays. [46d26cd]
+- Go to Packet accepts "1,234" or "#42", no longer shows an error before
+  anything is typed, takes packets a capture still being read already shows
+  (it stopped at the first thousand), and says when a packet doesn't exist
+  instead of blaming a filter that isn't there; Compare with Packet too.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a

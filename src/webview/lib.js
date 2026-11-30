@@ -1040,6 +1040,38 @@
   }
 
   /**
+   * Why Go to Packet found no row for `frame`, and whether clearing the
+   * filter would help. It always said "not displayed with the current
+   * filter", also with no filter: past the capture's last packet, or past
+   * the packets read so far while it is still read.
+   *
+   * @param {number} frame
+   * @param {{filter: string, frames: number, reading: boolean}} view the
+   *   applied filter, the packets known and whether more are coming
+   * @returns {{text: string, clear: boolean}}
+   */
+  function gotoMiss(frame, { filter, frames, reading }) {
+    const n = frame.toLocaleString();
+    if (frame > frames) {
+      return reading
+        ? {
+            text: `Packet ${n} hasn't been read yet (${frames.toLocaleString()} so far): try again when it is.`,
+            clear: false,
+          }
+        : {
+            text:
+              frames === 1
+                ? `There is no packet ${n}: the capture has one packet.`
+                : `There is no packet ${n}: the capture's packets are numbered 1 to ${frames.toLocaleString()}.`,
+            clear: false,
+          };
+    }
+    return filter
+      ? { text: `Packet ${n} is not displayed with the current filter.`, clear: true }
+      : { text: `Packet ${n} isn't in the list.`, clear: false };
+  }
+
+  /**
    * tshark's filter error as the viewer shows it: without its echo of the
    * filter and the `^~~~` line marking the refused part under it, which the
    * filter box already underlines (`filterSegments`). An echo of anything
@@ -4351,6 +4383,7 @@
     filterSegments,
     filterErrorText,
     filterAnnouncement,
+    gotoMiss,
     PANE_LAYOUTS,
     paneLayout,
     splitterOrientations,

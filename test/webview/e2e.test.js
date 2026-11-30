@@ -1403,6 +1403,17 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.click("#filter-error button:has-text('Clear filter and go')");
     await waitSelected(4);
     assert.doesNotMatch(await status(), /Displayed/);
+
+    // Past the last packet with no filter: it says so (it blamed "the
+    // current filter", which there wasn't), and offers no filter to clear.
+    await post({ type: "goto", number: 999 });
+    await page.waitForFunction(() =>
+      /There is no packet 999: the capture's packets are numbered 1 to \d+\./.test(
+        document.querySelector("#filter-error").textContent,
+      ),
+    );
+    assert.equal(await page.$$eval("#filter-error button", (bs) => bs.length), 0);
+    await waitSelected(4);
   });
 
   test("related packets of the selected one are marked in the list", async () => {

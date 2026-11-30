@@ -155,6 +155,52 @@ export function isFrameRanges(text: string): boolean {
   return items.length > 0 && items.every((item) => /^\d+(-\d*)?$/.test(item));
 }
 
+/**
+ * A packet number as typed: digits, with a leading "#" or thousands
+ * separators ("1,234", "1 234") allowed; undefined for anything else
+ * (Number() took "", "0x10" and "1e3").
+ */
+export function parsePacketNumber(text: string): number | undefined {
+  const digits = text
+    .trim()
+    .replace(/^#\s*/, "")
+    .replace(/[,_'\s\u00a0\u202f]/g, "");
+  if (!/^\d{1,15}$/.test(digits)) {
+    return undefined;
+  }
+  const n = Number(digits);
+  return n >= 1 ? n : undefined;
+}
+
+/**
+ * What is wrong with a packet number being typed, for an input box's
+ * validateInput: nothing for an empty box (the box opened with an error
+ * before anything was typed), and no upper bound while `last` is unknown
+ * (a capture still being read has more packets than it had at open).
+ */
+export function packetNumberProblem(
+  text: string,
+  last: number | undefined,
+  not?: number,
+): string | undefined {
+  if (!text.trim()) {
+    return undefined;
+  }
+  const n = parsePacketNumber(text);
+  if (n === undefined) {
+    return "Type a packet number, such as 42";
+  }
+  if (last !== undefined && n > last) {
+    return last === 1
+      ? "The capture has one packet: 1"
+      : `The capture's packets are numbered 1 to ${last.toLocaleString("en-US")}`;
+  }
+  if (n === not) {
+    return "That is the packet selected: type another one";
+  }
+  return undefined;
+}
+
 /** Nanoseconds as editcap's decimal seconds: "-3600.25", "0.000000001". */
 export function nsToSeconds(ns: bigint): string {
   const negative = ns < 0n;

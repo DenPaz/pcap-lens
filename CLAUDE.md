@@ -220,7 +220,11 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   `src/mcpConfig.ts` the MCP server's command line and configuration
   snippets (pure); `src/commands/mcp.ts` its VS Code registration.
   `src/captureModel.ts` pure capture/editing helpers (file names, durations,
-  date-times as bigint ns); `src/tempCaptures.ts` unsaved captures;
+  date-times as bigint ns; packet numbers as typed, `parsePacketNumber` and
+  `packetNumberProblem` for Go to Packet and Compare with Packet: no error
+  in an empty box, no upper bound while the capture is still read,
+  `session.lastFrame`, since `openInfo.frames` is the first batch's count
+  until "done"); `src/tempCaptures.ts` unsaved captures;
   `src/commands/capture.ts` and `editCapture.ts` (start/stop, editing),
   `src/commands/withBackend.ts` (active or short-lived backend),
   `src/commands/pickers.ts` (`pickKeepingCurrent`: a single-choice
@@ -3512,7 +3516,9 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
   - _Frame links_: after a detail loads, the webview asks `field_types` (exact
     catalogue lookups) for the tree's field names once, and `FT_FRAMENUM`
     fields become links. The back/forward history covers jumps (links, go to,
-    find, marks, conversation, first/last), not arrow keys. The same lookup
+    find, marks, conversation, first/last), not arrow keys. A jump to a
+    packet without a row says why (`lib.gotoMiss`): hidden by the filter
+    (with _Clear filter and go_), past the last packet, or not read yet. The same lookup
     gives `state.related` (`lib.relatedFrames`: frame → kind by field name,
     `relatedKind`; a specific kind beats "related"): `list.js` draws a
     Codicon `span.related-mark` (absolutely positioned, after the cells, so

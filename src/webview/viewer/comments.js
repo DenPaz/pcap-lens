@@ -1,7 +1,7 @@
 // @ts-check
 /** Packet comments (the comment bar and edits), and going to a frame when the view changes. */
 
-import { $, el, rpc, state, vscode } from "./core.js";
+import { $, el, lib, rpc, state, vscode } from "./core.js";
 import { orderParams, scheduleRender } from "./list.js";
 import { scrollIndexIntoView, selectIndex } from "./selection.js";
 import { clearDetail } from "./detail.js";
@@ -168,9 +168,14 @@ export async function gotoFrame(frame, opts = {}) {
   try {
     const res = await rpc("find_frame", { number: frame, ...orderParams() }).promise;
     if (res.index === null || res.index === undefined) {
+      const miss = lib.gotoMiss(frame, {
+        filter: state.appliedFilter,
+        frames: state.info?.frames ?? 0,
+        reading: state.indexing,
+      });
       showNotice(
-        `Packet ${frame} is not displayed with the current filter.`,
-        state.appliedFilter
+        miss.text,
+        miss.clear
           ? { label: "Clear filter and go", run: () => void clearFilterAndGo(frame, opts) }
           : undefined,
       );
