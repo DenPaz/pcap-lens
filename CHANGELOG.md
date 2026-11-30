@@ -31,11 +31,13 @@ commit) that made it. The format follows
   anything is typed, takes packets a capture still being read already shows
   (it stopped at the first thousand), and says when a packet doesn't exist
   instead of blaming a filter that isn't there; Compare with Packet too.
+  [cdcb0bb]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
 [0b02403]: https://github.com/DenPaz/pcap-lens/commit/0b02403
 [46d26cd]: https://github.com/DenPaz/pcap-lens/commit/46d26cd
+[cdcb0bb]: https://github.com/DenPaz/pcap-lens/commit/cdcb0bb
 
 ## 0.38.0 — 2026-11-27
 
