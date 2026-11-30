@@ -11,7 +11,7 @@ commit) that made it. The format follows
 
 - The flow graph drew every packet's row at once and scrolled the whole
   panel, so on a big capture it was slow and its title and toolbar scrolled
-  away; it now scrolls inside the panel and draws only the rows on screen.
+  away; it now scrolls inside the panel and draws only the rows on screen. [6b617ba]
 
 ### Changed
 
@@ -68,7 +68,7 @@ commit) that made it. The format follows
   previous pair's table under the error. [e08202e]
 - Flow Graph: Page Up/Down and Home/End move through the packets, ↓ moves
   on past the rows read so far instead of stopping, and ↓ or ↑ with nothing
-  selected starts at the first packet on screen.
+  selected starts at the first packet on screen. [6b617ba]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
@@ -82,6 +82,7 @@ commit) that made it. The format follows
 [1bd35ac]: https://github.com/DenPaz/pcap-lens/commit/1bd35ac
 [3913033]: https://github.com/DenPaz/pcap-lens/commit/3913033
 [e08202e]: https://github.com/DenPaz/pcap-lens/commit/e08202e
+[6b617ba]: https://github.com/DenPaz/pcap-lens/commit/6b617ba
 
 ## 0.38.0 — 2026-11-27
 
