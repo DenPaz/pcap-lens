@@ -1136,9 +1136,35 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.selectOption("#find-mode", "string");
     await page.fill("#find-input", "no such text anywhere");
     await page.press("#find-input", "Enter");
+    // Where it looked, not just "Not found"; and that Match case was on.
     await page.waitForFunction(
-      () => document.querySelector("#find-status").textContent === "Not found",
+      () => document.querySelector("#find-status").textContent === "No match in the packet bytes",
     );
+    await page.check("#find-case");
+    await page.press("#find-input", "Enter");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#find-status").textContent ===
+        "No match in the packet bytes, with Match case on",
+    );
+    await page.uncheck("#find-case");
+
+    // Closing the bar stops a search still running: it used to jump to its
+    // match after the bar was gone.
+    await page.selectOption("#find-in", "details");
+    await page.fill("#find-input", "Content-Type: text");
+    await page.press("#find-input", "Enter");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#find-bar.hidden", { state: "attached" });
+    await page.waitForTimeout(1500);
+    assert.match(
+      await page.textContent("#status-left"),
+      /Selected packet: 9(\D|$)/,
+      "no jump after the bar closed",
+    );
+    await page.keyboard.press("Control+f");
+    await page.waitForSelector("#find-bar:not(.hidden)");
+    await page.selectOption("#find-in", "bytes");
 
     // Text can be looked for in the packet list or the packet details instead of the bytes.
     assert.ok(await page.isVisible("#find-in"));

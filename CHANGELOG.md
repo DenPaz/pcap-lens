@@ -32,6 +32,10 @@ commit) that made it. The format follows
   (it stopped at the first thousand), and says when a packet doesn't exist
   instead of blaming a filter that isn't there; Compare with Packet too.
   [cdcb0bb]
+- Find Packet says where it looked when nothing matches ("No match in the
+  packet list (6 packets shown), with Match case on") instead of "Not
+  found", and closing the find bar stops a search still running, which
+  jumped to its match after the bar was gone.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a

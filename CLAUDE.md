@@ -3452,7 +3452,10 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
     hit `state.findMatch` makes `revealFindMatch` (from `showDetail`, or at
     once when that packet is already shown) select the first tree node
     whose label matches (`lib.findTreeMatch`, the browser's RegExp; a
-    Python-only pattern simply selects nothing).
+    Python-only pattern simply selects nothing). No match says where it
+    looked (`lib.findMissText`: "No match in the packet list (6 packets
+    shown), with Match case on"), and closing the bar cancels a search still
+    running (it jumped to its match after the bar closed).
   - _Conversation stepping_ is backend `neighbor_frame`: `tcp.stream`/
     `udp.stream` columns, extracted once into the row store, else the unordered
     Source/Destination pair. It reads cells in chunks along the view and

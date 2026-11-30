@@ -1408,6 +1408,37 @@ suite("webview lib: coloring", () => {
     assert.equal(lib.rowColors(undefined, coloring), null);
   });
 
+  test("findMissText: where Find looked, among which packets, with Match case", () => {
+    const miss = (o) =>
+      lib.findMissText({
+        mode: "string",
+        where: "bytes",
+        caseSensitive: false,
+        filter: "",
+        shown: 26,
+        ...o,
+      });
+    assert.equal(miss({}), "No match in the packet bytes");
+    assert.equal(miss({ where: "list" }), "No match in the packet list");
+    assert.equal(miss({ mode: "regex", where: "details" }), "No match in the packet details");
+    assert.equal(miss({ mode: "hex", where: "list" }), "No match in the packet bytes");
+    assert.equal(
+      miss({ filter: "dns", shown: 6 }),
+      "No match in the packet bytes (6 packets shown)",
+    );
+    assert.equal(
+      miss({ filter: "dns", shown: 1 }),
+      "No match in the packet bytes (1 packet shown)",
+    );
+    assert.equal(miss({ caseSensitive: true }), "No match in the packet bytes, with Match case on");
+    assert.equal(miss({ mode: "hex", caseSensitive: true }), "No match in the packet bytes");
+    assert.equal(miss({ mode: "filter" }), "No packet matches");
+    assert.equal(
+      miss({ mode: "filter", filter: "tcp", shown: 1200 }),
+      "No packet shown matches (1,200 packets shown)",
+    );
+  });
+
   test("gotoMiss: why Go to Packet found no row, and whether clearing the filter helps", () => {
     assert.deepEqual(lib.gotoMiss(7, { filter: "dns", frames: 26, reading: false }), {
       text: "Packet 7 is not displayed with the current filter.",

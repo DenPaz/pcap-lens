@@ -1040,6 +1040,29 @@
   }
 
   /**
+   * What Find says when nothing matched: where it looked, among which
+   * packets, and that Match case was on (the usual reason). It said only
+   * "Not found".
+   *
+   * @param {{mode: string, where: string, caseSensitive: boolean, filter: string, shown: number}} search
+   */
+  function findMissText({ mode, where, caseSensitive, filter, shown }) {
+    const n = shown.toLocaleString();
+    const among = filter ? ` (${n} ${shown === 1 ? "packet" : "packets"} shown)` : "";
+    if (mode === "filter") {
+      return filter ? `No packet shown matches${among}` : "No packet matches";
+    }
+    const place =
+      mode === "hex" || where === "bytes"
+        ? "the packet bytes"
+        : where === "list"
+          ? "the packet list"
+          : "the packet details";
+    const text = mode === "string" || mode === "regex";
+    return `No match in ${place}${among}${text && caseSensitive ? ", with Match case on" : ""}`;
+  }
+
+  /**
    * Why Go to Packet found no row for `frame`, and whether clearing the
    * filter would help. It always said "not displayed with the current
    * filter", also with no filter: past the capture's last packet, or past
@@ -4384,6 +4407,7 @@
     filterErrorText,
     filterAnnouncement,
     gotoMiss,
+    findMissText,
     PANE_LAYOUTS,
     paneLayout,
     splitterOrientations,
