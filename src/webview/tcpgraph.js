@@ -27,6 +27,10 @@
     /** @type {keyof typeof KINDS} */ kind: "stevens",
     /** @type {0 | 1} */ dir: 0,
     queryId: 0,
+    /** The first stream number found without packets (stream numbers have no gaps, so none after it either). @type {number | null} */
+    end: null,
+    /** The highest stream number shown with packets. */
+    last: -1,
     /** @type {any} */ series: null,
     hover: -1,
   };
@@ -64,6 +68,9 @@
     },
     [kit.icon("sparkle"), "Ask Copilot…"],
   );
+  const streamInput = /** @type {HTMLInputElement} */ (
+    h("input", { type: "number", min: "0", id: "tcp-stream", "aria-label": "Stream number" })
+  );
   const prev = h(
     "button",
     {
@@ -84,6 +91,7 @@
     dirButton,
     askButton,
     h("span", { class: "spacer" }),
+    h("label", {}, ["Stream ", streamInput]),
     prev,
     next,
   ]);
@@ -106,6 +114,14 @@
     "click",
     () => state.data && vscode.postMessage({ type: "askCopilot", stream: state.data.stream }),
   );
+  streamInput.addEventListener("change", () => {
+    const n = Number(streamInput.value);
+    if (Number.isInteger(n) && n >= 0) {
+      query({ stream: n });
+    } else if (state.data) {
+      streamInput.value = String(state.data.stream);
+    }
+  });
   prev.addEventListener("click", () => state.data && query({ stream: state.data.stream - 1 }));
   next.addEventListener("click", () => state.data && query({ stream: state.data.stream + 1 }));
 
@@ -161,6 +177,11 @@
     const from = state.dir === 0 ? a : b;
     const to = state.dir === 0 ? b : a;
     const empty = !data.points.length;
+    if (empty) {
+      state.end = Math.min(state.end ?? Infinity, data.stream);
+    } else {
+      state.last = Math.max(state.last, data.stream);
+    }
     // (A stream without packets has no ends: no "? → ?", no empty axes, and
     // nothing to ask about.)
     title.textContent = empty
@@ -169,16 +190,38 @@
     dirButton.replaceChildren(kit.icon("arrow-swap"), "Switch Direction");
     dirButton.toggleAttribute("disabled", data.endpoints.length < 2);
     askButton.toggleAttribute("disabled", empty);
-    chart.classList.toggle("hidden", empty);
     prev.toggleAttribute("disabled", data.stream <= 0);
+    // Past the last stream there is nothing: Next stops there (and a focus
+    // on it moves to Previous).
+    const onNext = document.activeElement === next;
+    next.toggleAttribute("disabled", state.end !== null && data.stream + 1 >= state.end);
+    if (onNext && next.hasAttribute("disabled")) {
+      kit.focusFirst(prev, streamInput);
+    }
+    streamInput.value = String(data.stream);
+    if (state.end !== null) {
+      streamInput.max = String(Math.max(0, state.end - 1));
+    }
     const series = lib.tcpGraphSeries(data.points, state.dir, state.kind);
-    state.series = empty ? null : series;
-    state.hover = -1;
     const segments = data.points.filter((p) => p[2] === state.dir && p[4] > 0);
     const bytes = segments.reduce((sum, p) => sum + p[4], 0);
-    status.textContent = data.points.length
-      ? `${data.points.length.toLocaleString()} packets; ${segments.length.toLocaleString()} data segments, ${lib.formatBytes(bytes)} from ${from}`
-      : "No packets in this stream (it may not exist).";
+    // A direction that sent only acknowledgements has nothing to draw (but a
+    // window line): it says so instead of showing empty axes.
+    const nothing = !empty && !series.points.length && !series.line?.length;
+    chart.classList.toggle("hidden", empty || nothing);
+    state.series = empty || nothing ? null : series;
+    state.hover = -1;
+    const sent = data.points.filter((p) => p[2] === state.dir).length;
+    status.textContent = empty
+      ? data.stream > 0 && state.last === data.stream - 1
+        ? `There is no TCP stream ${data.stream}: stream ${data.stream - 1} is the capture's last.`
+        : `There is no TCP stream ${data.stream} in this capture.`
+      : nothing
+        ? `${from} sent no data in this stream (${sent.toLocaleString()} ${sent === 1 ? "packet" : "packets"}, acknowledgements only). Switch Direction shows what ${to} sent.`
+        : `${data.points.length.toLocaleString()} packets; ${segments.length.toLocaleString()} data segments, ${lib.formatBytes(bytes)} from ${from}`;
+    if ((empty || nothing) && chart.contains(document.activeElement)) {
+      kit.focusFirst(nothing ? dirButton : prev, streamInput);
+    }
     render();
   }
 

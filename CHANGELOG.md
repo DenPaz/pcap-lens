@@ -52,6 +52,9 @@ commit) that made it. The format follows
   (an end past the last byte stops there, a start past the end moves the
   end along), the status says which bytes are shown, and a Show All Bytes
   button brings back the whole field. [1bd35ac]
+- TCP Stream Graph: a stream number can be typed, Next stops at the
+  capture's last stream instead of stepping into empty ones, and a direction
+  that sent only acknowledgements says so instead of drawing empty axes.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a

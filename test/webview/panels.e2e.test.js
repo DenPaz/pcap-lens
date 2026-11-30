@@ -1491,7 +1491,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
   });
 
   test("TCP stream graph: the four graphs, direction, stepping, go to packet", async () => {
-    const { page, log } = await openGraphPanel("tcpgraph.js", async (msg, reply) => {
+    const { page, log, post } = await openGraphPanel("tcpgraph.js", async (msg, reply) => {
       // A stand-in for TcpGraphPanel (src/panels/tcpGraphPanel.ts).
       if (msg.type === "ready") {
         await reply({ type: "init", frame: 14, ai: true });
@@ -1551,15 +1551,52 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     await page.click("#tcp-ask");
     await expectLast(log, { type: "askCopilot", stream: 0 });
 
+    // A direction that sent only acknowledgements says so instead of empty axes.
+    const whole = await client.request("tcp_graph", { stream: 0 }, { timeoutMs: 0 });
+    const acksOnly = whole.points.map((p) =>
+      p[2] === 0 ? [...p.slice(0, 4), 0, ...p.slice(5)] : p,
+    );
+    await post({
+      type: "stream",
+      id: log.findLast((m) => m.type === "query").id,
+      result: { ...whole, points: acksOnly },
+    });
+    await page.waitForFunction(() =>
+      /^TCP stream 0: 93\.184/.test(document.querySelector(".panel-title").textContent),
+    );
+    await page.click("#tcp-direction");
+    assert.match(
+      await page.textContent(".status"),
+      /^192\.168\.1\.10:50000 sent no data in this stream \(\d+ packets, acknowledgements only\)\. Switch Direction shows what 93\.184\.216\.34:80 sent\.$/,
+    );
+    assert.equal(await page.isVisible(".chart"), false);
+    assert.ok(await focusedMatches(page, "#tcp-direction"));
+    await page.click("#tcp-direction");
+    assert.equal(await page.isVisible(".chart"), true);
+
     await page.click("button[title='Next stream']");
     await page.waitForFunction(() =>
       /^TCP stream 1/.test(document.querySelector(".panel-title").textContent),
     );
-    assert.match(await page.textContent(".status"), /No packets in this stream/);
+    // Past the last stream: it says so, and Next stops there (the focus on Previous).
+    assert.equal(
+      await page.textContent(".status"),
+      "There is no TCP stream 1: stream 0 is the capture's last.",
+    );
+    assert.ok(await page.isDisabled("button[title='Next stream']"));
+    assert.ok(await focusedMatches(page, "button[title='Previous stream']"));
     // No ends to name, no empty axes, nothing to ask about.
     assert.equal(await page.textContent(".panel-title"), "TCP stream 1");
     assert.equal(await page.isVisible(".chart"), false);
     assert.equal(await page.isDisabled("#tcp-ask"), true);
+    // A stream number can be typed.
+    assert.equal(await page.inputValue("#tcp-stream"), "1");
+    await page.fill("#tcp-stream", "0");
+    await page.press("#tcp-stream", "Enter");
+    await page.waitForFunction(() =>
+      /^TCP stream 0: /.test(document.querySelector(".panel-title").textContent),
+    );
+    assert.equal(await page.isVisible(".chart"), true);
   });
 
   test("compare packets: fields side by side, differences marked, only differences, swap", async () => {

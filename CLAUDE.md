@@ -1843,7 +1843,11 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   window as a line plus bytes in flight), starts with the direction that
   sent more data, draws at most 6000 marks, and puts the time axis around the
   stream (`lib.niceRange`). One panel per editor; showing it again switches
-  stream. Opened from the command or the row menu (`tcpGraph` message).
+  stream; a stream number can be typed (`#tcp-stream`). Stream numbers have
+  no gaps, so the first one without packets (`state.end`) ends Next ("There
+  is no TCP stream 1: stream 0 is the capture's last.", the focus moving to
+  Previous), and a direction that sent no data hides the empty axes and says
+  so, the focus on Switch Direction (the window graph still draws its line). Opened from the command or the row menu (`tcpGraph` message).
 - **Compare packets** (`pcapViewer.comparePackets {frames}`,
   `ComparePanel`, `compare.js`, `lib.comparePackets`): one panel per editor
   (showing it again compares the new pair). The row menu posts `compare`
