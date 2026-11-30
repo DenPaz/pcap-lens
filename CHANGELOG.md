@@ -47,7 +47,7 @@ commit) that made it. The format follows
 - Follow Stream with one direction shown: the status counts that
   direction's segments, a search that finds nothing says how many matches
   the other direction holds, and a direction that sent nothing says so with
-  a Show Entire Conversation button instead of a blank page.
+  a Show Entire Conversation button instead of a blank page. [02811a3]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
@@ -57,6 +57,7 @@ commit) that made it. The format follows
 [c68e340]: https://github.com/DenPaz/pcap-lens/commit/c68e340
 [e27c062]: https://github.com/DenPaz/pcap-lens/commit/e27c062
 [82317fb]: https://github.com/DenPaz/pcap-lens/commit/82317fb
+[02811a3]: https://github.com/DenPaz/pcap-lens/commit/02811a3
 
 ## 0.38.0 — 2026-11-27
 
