@@ -980,7 +980,8 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   `lib.searchRows` (every word in the cells as shown; in a tree a match
   keeps its parents and its children), debounced, after sorting; the status
   says how many are shown, Copy as CSV copies them, and a selection it hides
-  is dropped. Sizes like "12 kB" are
+  is dropped; when no row is left, the table's `tr.no-match` says so with a
+  _Clear Filter_ button (`#stats-search-clear`, the focus then on the table). Sizes like "12 kB" are
   converted with SI units. tshark 4.6 adds a top-level `frame` row to the
   protocol hierarchy (eth at depth 1, dns at 4; 4.2: 0 and 3), so tests check
   parent rows ("dns one level below udp") and totals, never absolute depths.
@@ -1762,7 +1763,10 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   save dialog suggests `safeFileName`), `dir` for many (`safe_name`,
   `unique_path` → `name (1).ext`, never overwriting); object bytes never pass
   through JSON-RPC or the webview. The panel filters by protocol and text
-  (`lib.filterObjects`), sorts, and goes to the packet on double-click/Enter.
+  (`lib.filterObjects`; `setFilter` drops a selection they hide, which Save
+  and Go to Packet still acted on; Ctrl/Cmd+F focuses the text, Esc clears
+  it; nothing left = a `tr.no-match` row with _Clear Filter_, `#objects-clear`),
+  sorts, and goes to the packet on double-click/Enter.
   `objects.pcap` (generate.py) has HTTP (PNG, gzip+chunked text, a POST body,
   a body served twice), a two-block TFTP read and an SMTP mail.
 - **Packet comments** (`comments.py`; `set_comments`, `packet_comments`,

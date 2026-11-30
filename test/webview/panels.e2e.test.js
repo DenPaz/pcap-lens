@@ -358,7 +358,17 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     );
     await page.fill("#stats-search", "no-such-host");
     await page.waitForSelector("tr.no-match");
-    assert.equal(await page.textContent("tr.no-match"), "No row holds “no-such-host”.");
+    assert.equal(
+      await page.textContent("tr.no-match"),
+      "No row holds “no-such-host”. Clear Filter",
+    );
+    // The way back: Clear Filter shows every row and leaves the focus on the table.
+    await page.click("#stats-search-clear");
+    await waitRows(page, 4);
+    assert.equal(await page.inputValue("#stats-search"), "");
+    assert.ok(await focusedMatches(page, "table.stats"), "the table has the focus");
+    await page.fill("#stats-search", "no-such-host");
+    await page.waitForSelector("tr.no-match");
     await page.press("#stats-search", "Escape");
     await waitRows(page, 4);
     assert.equal(await page.inputValue("#stats-search"), "");
@@ -1326,6 +1336,35 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       assert.deepEqual(await menuLabels(page), ["Go to Packet 6", "Save…", "Copy"]);
       await pickMenu(page, "Copy", "File Name");
       await expectLast(log, { type: "copy", text: "logo.png" });
+
+      // A filter that hides the selected object drops the selection: Save and
+      // Go to Packet acted on a row no longer shown.
+      await page.fill("#objects-text", "dup");
+      await waitRows(page, 2);
+      assert.ok(await page.isDisabled("#objects-save"), "logo.png is hidden");
+      assert.ok(await page.isDisabled("#objects-goto"));
+      assert.equal(await page.$$eval("tbody tr.selected", (trs) => trs.length), 0);
+      // A filter that hides every object says so and offers the way back.
+      await page.selectOption("#objects-protocol", "tftp");
+      await page.waitForSelector("tr.no-match");
+      assert.equal(
+        await page.textContent("tr.no-match"),
+        "No TFTP object holds “dup”. Clear Filter",
+      );
+      assert.ok(await page.isDisabled("#objects-save-all"));
+      await page.click("#objects-clear");
+      await waitRows(page, 7);
+      assert.equal(await page.inputValue("#objects-text"), "");
+      assert.equal(await page.inputValue("#objects-protocol"), "");
+      assert.ok(await focusedMatches(page, "table.stats"), "the list has the focus");
+      // Ctrl+F goes to the text filter; Escape there clears it.
+      await page.keyboard.press("Control+f");
+      assert.ok(await focusedMatches(page, "#objects-text"));
+      await page.keyboard.type("report");
+      await waitRows(page, 2);
+      await page.keyboard.press("Escape");
+      await waitRows(page, 7);
+      assert.equal(await page.inputValue("#objects-text"), "");
 
       await page.click("button:has-text('Refresh')");
       await page.waitForFunction(() =>

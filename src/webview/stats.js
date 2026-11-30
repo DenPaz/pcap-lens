@@ -304,7 +304,7 @@
 
   // A row's menu: right-click, or Shift+F10 / the menu key for the selected row.
   kit.rowMenu(tableBox, {
-    rows: "table.stats tbody tr:not(.spacer)",
+    rows: "table.stats tbody tr:not(.spacer):not(.no-match)",
     select: (/** @type {HTMLElement} */ tr) => {
       if (!tr.classList.contains("selected")) {
         tr.click();
@@ -1244,8 +1244,21 @@
       virtualTable = null;
       rows.forEach((row, index) => body.append(rowElement(row, index)));
       if (!rows.length && searchable()) {
+        const clear = kit.withIcon(
+          h("button", { type: "button", class: "link", id: "stats-search-clear" }, [
+            "Clear Filter",
+          ]),
+          "clear-all",
+        );
+        clear.addEventListener("click", () => {
+          searchInput.value = "";
+          clearTimeout(searchTimer);
+          setSearch("");
+          kit.focusFirst(tableBox.querySelector("table.stats"), searchInput);
+        });
         const td = h("td", { colspan: String(shown.length), class: "empty" }, [
-          `No row holds “${state.search.trim()}”.`,
+          `No row holds “${state.search.trim()}”. `,
+          clear,
         ]);
         body.append(h("tr", { class: "no-match" }, [td]));
       }

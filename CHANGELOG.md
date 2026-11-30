@@ -40,6 +40,10 @@ commit) that made it. The format follows
   keeps the keyboard focus in the list (the next row's button, else the
   one above) instead of sending it to the top of the panel, and a screen
   reader hears what was removed. [e27c062]
+- Export Objects: a filter that hides the selected object no longer leaves
+  Save and Go to Packet acting on it, Ctrl+F and Esc work in its text box,
+  and a filter that leaves nothing says so with a Clear Filter button (as
+  the statistics panels' row filter now does too).
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
