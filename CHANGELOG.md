@@ -35,13 +35,14 @@ commit) that made it. The format follows
 - Find Packet says where it looked when nothing matches ("No match in the
   packet list (6 packets shown), with Match case on") instead of "Not
   found", and closing the find bar stops a search still running, which
-  jumped to its match after the bar was gone.
+  jumped to its match after the bar was gone. [c68e340]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
 [0b02403]: https://github.com/DenPaz/pcap-lens/commit/0b02403
 [46d26cd]: https://github.com/DenPaz/pcap-lens/commit/46d26cd
 [cdcb0bb]: https://github.com/DenPaz/pcap-lens/commit/cdcb0bb
+[c68e340]: https://github.com/DenPaz/pcap-lens/commit/c68e340
 
 ## 0.38.0 — 2026-11-27
 
