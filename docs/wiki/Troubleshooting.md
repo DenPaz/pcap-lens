@@ -12,6 +12,7 @@ which tools PCAP Lens found.
 | Stopping a filter is slow ("could not stop")          | Same file: add `signal (receive) peer=unconfined,` and `signal (receive) peer=vscode,`.                                                                    |
 | `ip.geoip.*` filters match nothing on Ubuntu          | Same file: add `/usr/bin/mmdbresolve mrix,` (tshark's GeoIP lookup helper).                                                                                |
 | The first open after installing Wireshark is slow     | macOS checks the app the first time tshark runs; later opens are fast.                                                                                     |
+| A report on a big capture runs for minutes            | **Stop** beside the panel's status ends it and keeps the table shown before; _Limit to display filter_ counts fewer packets.                               |
 | A big capture opens slowly                            | That is tshark's speed. `"pcapViewer.prefs": { "tcp.analyze_sequence_numbers": false }` helps; reopening uses the saved index.                             |
 | "isn't a capture file in a format TShark understands" | _Reopen Editor With…_ another editor, or check the file with `capinfos`. A file of BER records opens with **Open BER Records as Packets…**.                |
 | A Lua dissector or plugin isn't applied               | **PCAP: Show Log**; **Reload Dissectors** shows Lua errors. tshark ignores Lua and personal plugins as root; plugins must match your Wireshark version.    |

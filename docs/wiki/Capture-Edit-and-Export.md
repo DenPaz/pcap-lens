@@ -2,7 +2,8 @@
 
 ## Live capture
 
-**PCAP: Start Capture…** asks for one or more interfaces and an optional
+**PCAP: Start Capture…** asks for one or more interfaces (the last ones
+used are checked; `Enter` on another takes it) and an optional
 capture filter (BPF syntax, checked before you start; the bookmark button
 picks a saved one, `pcapViewer.capture.savedFilters`). Packets appear in a
 new, unsaved capture as they arrive; the status bar shows the time, packets

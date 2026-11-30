@@ -280,7 +280,7 @@ async function main() {
     await page.close();
 
     // 3. Protocol hierarchy statistics.
-    page = await browser.newPage({ viewport: { width: 1000, height: 380 } });
+    page = await browser.newPage({ viewport: { width: 1000, height: 392 } });
     // (answers can still arrive after the page closed)
     const post = (m) => page.evaluate((x) => window.postMessage(x, "*"), m).catch(() => undefined);
     await page.exposeFunction("__toHost", async (raw) => {
@@ -295,6 +295,9 @@ async function main() {
     await page.setContent(renderPanelHtml(origin, "stats.js"), { waitUntil: "load" });
     await applyTheme(page);
     await page.waitForSelector("table.stats tbody tr");
+    // A selected row, so its actions are enabled (as after a click).
+    await page.click("table.stats tbody tr:has-text('http') td >> nth=0");
+    await page.mouse.move(0, 0);
     await page.screenshot({ path: path.join(OUT, "statistics.png") });
     await page.close();
 
