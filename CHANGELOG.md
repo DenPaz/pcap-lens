@@ -23,9 +23,11 @@ commit) that made it. The format follows
   work without tabbing through the toolbar first (statistics, Export
   Objects, flow and TCP graphs, VoIP calls, the packet window), and
   changing a statistics panel's type keeps the focus on the picker.
+  [0b02403]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
+[0b02403]: https://github.com/DenPaz/pcap-lens/commit/0b02403
 
 ## 0.38.0 — 2026-11-27
 
