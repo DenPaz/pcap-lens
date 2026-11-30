@@ -44,6 +44,10 @@ commit) that made it. The format follows
   Save and Go to Packet acting on it, Ctrl+F and Esc work in its text box,
   and a filter that leaves nothing says so with a Clear Filter button (as
   the statistics panels' row filter now does too). [82317fb]
+- Follow Stream with one direction shown: the status counts that
+  direction's segments, a search that finds nothing says how many matches
+  the other direction holds, and a direction that sent nothing says so with
+  a Show Entire Conversation button instead of a blank page.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a

@@ -635,6 +635,14 @@ table.stats tr.spacer td {
   font-size: var(--mono-size);
 }
 
+/* One direction shown that sent nothing: said in the UI font, with the way back. */
+.follow-empty {
+  margin: var(--space-4) 0;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-descriptionForeground);
+}
+
 .segment {
   margin: 0 0 var(--space-1);
   padding: var(--space-1) var(--space-4);

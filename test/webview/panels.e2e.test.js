@@ -932,6 +932,15 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
 
     await page.selectOption("select[aria-label='Direction']", "1");
     assert.equal(await page.locator("pre.segment.dir0").count(), 0);
+    // The status counts what is shown, and a search says when the text is the other side's.
+    assert.match(await page.textContent(".status"), /^\d+ of \d+ segments \(one direction\)$/);
+    await page.fill("#follow-find", "GET /index.html");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#follow-find-count").textContent ===
+        "No matches · 1 in the other direction",
+    );
+    await page.fill("#follow-find", "HTTP/1.1");
     await page.selectOption("select[aria-label='Show data as']", "hex");
     assert.ok(
       (await page.textContent("pre.segment")).startsWith("00000000  48 54 54 50 2f 31 2e 31"),
@@ -976,6 +985,33 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
         expr: "tcp.stream eq 0",
       },
     );
+
+    // A direction that sent nothing says so, with the way back to both.
+    const whole = await client.request(
+      "follow_stream",
+      { proto: "tcp", frame: 14 },
+      { timeoutMs: 0 },
+    );
+    await post({
+      type: "result",
+      label: "TCP",
+      result: {
+        ...whole,
+        segments: whole.segments.filter((g) => g.dir === 0),
+        bytes: [whole.bytes[0], 0],
+      },
+    });
+    await page.waitForSelector("#follow-show-both");
+    assert.equal(
+      await page.textContent(".status"),
+      "93.184.216.34:80 → 192.168.1.10:50000 sent no payload.",
+    );
+    assert.equal(await page.isVisible("#follow-find"), false);
+    assert.ok(await page.isDisabled("button:has-text('Save as…')"));
+    await page.click("#follow-show-both");
+    await page.waitForSelector("pre.segment.dir0");
+    assert.equal(await page.inputValue("select[aria-label='Direction']"), "both");
+    assert.ok(await focusedMatches(page, "select[aria-label='Direction']"));
 
     // There is only one TCP stream in the capture: the next one is empty.
     await page.click("button[title='Next stream']");

@@ -949,7 +949,12 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   current direction and format, per segment (a match can't span two), and
   rebuilds the segments with `<mark class="find-match">` text nodes (never
   markup); Enter / Shift+Enter / the arrows move `current` (wrapping,
-  scrolled into view), Esc clears, Ctrl/Cmd+F focuses it. _Filter Out This
+  scrolled into view), Esc clears, Ctrl/Cmd+F focuses it. With one direction
+  shown, the status counts its segments ("3 of 9 segments (one direction)"),
+  "No matches" adds how many the other direction holds (`noMatchText`), and
+  a direction that sent nothing says so (`p.follow-empty`, "a → b sent no
+  payload.") with _Show Entire Conversation_ (`#follow-show-both`, the focus
+  then on the direction select) instead of a blank page. _Filter Out This
   Stream_ posts `filterOut {expr}` (`lib.streamFilter`); the host applies
   `settingsModel.filterOutExpr(currentFilter, expr)`: `(current) && !(…)`, or
   only `!(…)` when there is no filter or it is that stream's.
