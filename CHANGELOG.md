@@ -39,7 +39,7 @@ commit) that made it. The format follows
 - Removing a coloring rule, or moving and removing a capture in Replay to…,
   keeps the keyboard focus in the list (the next row's button, else the
   one above) instead of sending it to the top of the panel, and a screen
-  reader hears what was removed.
+  reader hears what was removed. [e27c062]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
@@ -47,6 +47,7 @@ commit) that made it. The format follows
 [46d26cd]: https://github.com/DenPaz/pcap-lens/commit/46d26cd
 [cdcb0bb]: https://github.com/DenPaz/pcap-lens/commit/cdcb0bb
 [c68e340]: https://github.com/DenPaz/pcap-lens/commit/c68e340
+[e27c062]: https://github.com/DenPaz/pcap-lens/commit/e27c062
 
 ## 0.38.0 — 2026-11-27
 
