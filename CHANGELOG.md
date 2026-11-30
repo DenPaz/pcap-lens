@@ -59,7 +59,7 @@ commit) that made it. The format follows
   Code's diff editor) step through the fields that differ, saying "2 of
   14"; two identical packets say why nothing is listed, with a Show All
   Fields button; and a pair that can't be read no longer leaves the
-  previous pair's table under the error.
+  previous pair's table under the error. [e08202e]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
@@ -72,6 +72,7 @@ commit) that made it. The format follows
 [02811a3]: https://github.com/DenPaz/pcap-lens/commit/02811a3
 [1bd35ac]: https://github.com/DenPaz/pcap-lens/commit/1bd35ac
 [3913033]: https://github.com/DenPaz/pcap-lens/commit/3913033
+[e08202e]: https://github.com/DenPaz/pcap-lens/commit/e08202e
 
 ## 0.38.0 — 2026-11-27
 
