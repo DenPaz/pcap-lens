@@ -2807,6 +2807,36 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     assert.equal(saves[1].ext, "c");
     assert.match(saves[1].text, /^static const unsigned char/);
     assert.match(log.find((m) => m.type === "copy")?.text ?? "", /0x57, 0x6f/);
+    // The status names the range, and the boxes show the range applied: an end
+    // past the last byte stops at it, a start past the end moves the end along.
+    assert.equal(
+      await page.textContent(".status"),
+      "5 of 13 bytes, from 7 to 11 (decoded from 20)",
+    );
+    await page.fill("#bytes-end", "500");
+    await page.press("#bytes-end", "Enter");
+    assert.equal(await page.inputValue("#bytes-end"), "12");
+    assert.equal(
+      await page.textContent(".status"),
+      "6 of 13 bytes, from 7 to 12 (decoded from 20)",
+    );
+    await page.fill("#bytes-end", "9");
+    await page.press("#bytes-end", "Enter");
+    await page.fill("#bytes-start", "11");
+    await page.press("#bytes-start", "Enter");
+    assert.deepEqual(
+      [await page.inputValue("#bytes-start"), await page.inputValue("#bytes-end")],
+      ["11", "11"],
+    );
+    // Show All Bytes is the way back (the focus then on Start).
+    await page.click("#bytes-show-all");
+    assert.equal(await page.textContent(".status"), "13 of 13 bytes (decoded from 20)");
+    assert.deepEqual(
+      [await page.inputValue("#bytes-start"), await page.inputValue("#bytes-end")],
+      ["0", "12"],
+    );
+    assert.equal(await page.isVisible("#bytes-show-all"), false);
+    assert.ok(await focusedMatches(page, "#bytes-start"));
 
     // A gzip body, decompressed in the panel; a field that isn't compressed says so.
     field = {

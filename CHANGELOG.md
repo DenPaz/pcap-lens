@@ -48,6 +48,10 @@ commit) that made it. The format follows
   direction's segments, a search that finds nothing says how many matches
   the other direction holds, and a direction that sent nothing says so with
   a Show Entire Conversation button instead of a blank page. [02811a3]
+- Show Packet Bytes: the Start and End boxes show the range actually used
+  (an end past the last byte stops there, a start past the end moves the
+  end along), the status says which bytes are shown, and a Show All Bytes
+  button brings back the whole field.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a

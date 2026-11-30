@@ -1441,7 +1441,10 @@ plugins` (never cached, so a plugin just installed shows up) through
   named after the field, YAML `!!binary`). The image view takes
   `lib.imageMime` (PNG, JPEG, GIF, WebP, BMP, ICO, SVG by magic) as a data:
   URL in an <img> (the panels' CSP already allows `img-src data:`; an SVG
-  can't run scripts there). Start/end bytes cut what is shown and saved;
+  can't run scripts there). Start/end bytes cut what is shown and saved
+  (the boxes are rewritten with the range applied: an end past the last
+  byte, a start past the end; the status names it, "5 of 13 bytes, from 7
+  to 11", with _Show All Bytes_, `#bytes-show-all`, the focus then on Start);
   Save as… writes the text shown, Save Raw… the decoded bytes (base64 to
   the host), Copy the text.
 - **Packet window and file format** (`panels/packetPanel.ts`, `packet.js`,
