@@ -1106,6 +1106,31 @@ table.compare .cmp-more {
   color: var(--vscode-descriptionForeground);
 }
 
+/* The difference Previous/Next stepped to (F7, Shift+F7). */
+table.compare tr.cmp-current td {
+  box-shadow:
+    inset 0 1px 0 var(--vscode-focusBorder),
+    inset 0 -1px 0 var(--vscode-focusBorder);
+}
+
+table.compare tr.cmp-current td:first-child {
+  box-shadow:
+    inset 0 1px 0 var(--vscode-focusBorder),
+    inset 0 -1px 0 var(--vscode-focusBorder),
+    inset 2px 0 0 var(--vscode-focusBorder);
+}
+
+.cmp-position {
+  min-width: 5ch;
+  color: var(--vscode-descriptionForeground);
+  font-variant-numeric: tabular-nums;
+}
+
+p.cmp-same {
+  margin: var(--space-4) 0;
+  color: var(--vscode-descriptionForeground);
+}
+
 /* Sort indicators in table headers (stats.js, objects.js). */
 th > .codicon {
   margin-left: var(--space-1);

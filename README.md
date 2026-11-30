@@ -106,7 +106,8 @@ dissector you pick).
   isn't shown (hidden by the filter, past the last one, not read yet).
 - **Frame links**, back/forward history, related-packet marks, conversation
   stepping, **marks**, **ignored packets** and **multi-select**.
-- **Compare packets**: two packets' details side by side, differences marked.
+- **Compare packets**: two packets' details side by side, differences marked;
+  `F7` steps through them.
 
 ![Completions for dns.flags.r with each field's type and description](media/screenshots/filter.png)
 

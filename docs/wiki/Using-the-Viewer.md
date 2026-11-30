@@ -76,7 +76,8 @@ Wireshark colors are drawn as a tint or a stripe
 - **Show Packet in New Window** and **Show File Format** (the pcap/pcapng
   blocks of the file itself).
 - **Compare Packets…**: two packets' trees side by side, differences
-  marked.
+  marked; _Only differences_ hides the rest. **F7** and **Shift+F7** (or the
+  arrow buttons) step through the fields that differ.
 - The status bar shows the selected field ("Time to Live (ip.ttl), 1 byte")
   and the expert summary (errors, warnings, notes); click the summary for
   Expert Information.

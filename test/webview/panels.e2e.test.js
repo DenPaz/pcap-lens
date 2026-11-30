@@ -1601,7 +1601,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
 
   test("compare packets: fields side by side, differences marked, only differences, swap", async () => {
     let frames = [4, 6];
-    const { page, log } = await openGraphPanel("compare.js", async (msg, reply) => {
+    const { page, log, post } = await openGraphPanel("compare.js", async (msg, reply) => {
       // A stand-in for ComparePanel (src/panels/comparePanel.ts).
       if (msg.type === "swap") {
         frames = [frames[1], frames[0]];
@@ -1648,15 +1648,84 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       ),
       "Differs",
     );
+    // The table has the focus, and F7 / Shift+F7 step through the fields
+    // that differ (not their parents), wrapping around, as the diff editor.
+    assert.ok(await focusedMatches(page, "table.compare"), "the table has the focus");
+    const current = () =>
+      page.$$eval("table.compare tr.cmp-current", (trs) =>
+        trs.map((tr) => [
+          tr.getAttribute("aria-current"),
+          tr.children[1].textContent,
+          tr.children[2].textContent,
+        ]),
+      );
+    const position = () => page.textContent("#cmp-position");
+    const announced = (pattern) =>
+      page.waitForFunction(
+        (source) => new RegExp(source).test(document.querySelector("#panel-announce")?.textContent),
+        pattern.source,
+      );
+    assert.deepEqual(await current(), [], "nothing is stepped to yet");
+    const total = shown.filter(([cls]) => /cmp-(changed|a|b)/.test(cls)).length;
+    assert.ok(total > 1);
+    await page.keyboard.press("F7");
+    await announced(/^Difference 1 of \d+: Differs, /);
+    const first = await current();
+    assert.equal(first.length, 1);
+    assert.equal(first[0][0], "true");
+    assert.equal(await position(), `1 of ${total}`);
+    await page.keyboard.press("Shift+F7");
+    await page.waitForFunction(
+      (n) =>
+        /^(\d+) of /.exec(document.querySelector("#cmp-position").textContent)?.[1] === String(n),
+      total,
+    );
+    await page.click("#cmp-next");
+    assert.deepEqual(await current(), first, "Next from the last wraps to the first");
+    await page.click("#cmp-next");
+    assert.equal(await position(), `2 of ${total}`);
+    const second = await current();
+    // Showing every field keeps the difference stepped to.
     await page.click("#cmp-only");
     shown = await cells();
     assert.ok(shown.some(([cls, a]) => cls === "cmp-same" && /^Type: IPv4/.test(a)));
+    assert.deepEqual(await current(), second);
+    await page.click("#cmp-only");
     await page.click("#cmp-swap");
     await page.waitForFunction(() =>
       /^Compare Packets 6 and 4$/.test(document.querySelector(".panel-title").textContent),
     );
+    assert.deepEqual(await current(), [], "a new pair starts over");
+    assert.equal(await position(), "");
     await page.click("#cmp-goto-a");
     await expectLast(log, { type: "goto", frame: 6 });
+
+    // A packet compared with itself: nothing differs, so Only differences
+    // lists nothing; the page says why, with Show All Fields.
+    frames = [4, 4];
+    await page.click("#cmp-swap");
+    await page.waitForFunction(() =>
+      /^Compare Packets 4 and 4$/.test(document.querySelector(".panel-title").textContent),
+    );
+    assert.equal(await page.textContent(".status"), "The two packets' details are the same.");
+    assert.equal(await page.isVisible("table.compare"), false);
+    assert.equal(await page.isVisible("p.cmp-same"), true);
+    assert.equal(await page.isDisabled("#cmp-next"), true);
+    assert.equal(await page.isDisabled("#cmp-prev"), true);
+    await page.click("#cmp-show-all");
+    assert.equal(await page.isChecked("#cmp-only"), false);
+    assert.equal(await page.isVisible("p.cmp-same"), false);
+    assert.ok((await cells()).length > 0);
+    assert.ok(await focusedMatches(page, "table.compare"), "Show All Fields focuses the table");
+
+    // A pair that can't be read: the previous pair's table goes with it.
+    await post({ type: "loading", frames: [4, 99] });
+    await post({ type: "error", message: "There is no packet 99." });
+    await page.waitForSelector(".notice:not(.hidden)");
+    assert.equal(await page.textContent(".panel-title"), "Compare Packets 4 and 99");
+    assert.equal(await page.isVisible("table.compare"), false);
+    assert.equal(await page.isVisible("#cmp-goto-a"), false);
+    assert.equal(await page.isDisabled("#cmp-next"), true);
   });
 
   test("VoIP calls: calls, call flow, streams, analysis, audio, filters", async () => {

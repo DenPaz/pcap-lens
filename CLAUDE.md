@@ -1865,7 +1865,19 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   layout, labels wrap) marks rows with a diff Codicon plus visually hidden
   text, colors cells with the diff editor's removed/inserted backgrounds,
   and shows only differing rows (with their parents) by default, at most
-  5000 rows.
+  5000 rows. _Previous/Next Difference_ (`#cmp-prev`/`#cmp-next`, F7 /
+  Shift+F7 anywhere in the panel, as VS Code's diff editor) step through
+  the rows whose status isn't `same` (not their parents), wrapping
+  around: `state.current` (a row object, so Only differences keeps it;
+  a new pair starts over) is `tr.cmp-current` with `aria-current`,
+  scrolled into view, `#cmp-position` says "2 of 14" and the step is
+  announced ("Difference 2 of 14: Differs, …"). The table takes the focus
+  when the pair arrives (`focusIfIdle`). Identical packets with Only
+  differences on list nothing: `p.cmp-same` says why with _Show All
+  Fields_ (`#cmp-show-all`, the focus then on the table). A pair that
+  can't be read clears the table and the Go to buttons, the title naming
+  the pair asked for (`state.loading`): the previous pair's table stayed
+  under the error.
 - **Live capture** (`capture.py`, `capture_start {dest, interfaces, filter,
 limits: {packets, seconds, bytes}, promiscuous, snaplen}` + the open
   parameters minus `path`/`cache`, `capture_stop`, `list_interfaces` =

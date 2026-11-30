@@ -55,6 +55,11 @@ commit) that made it. The format follows
 - TCP Stream Graph: a stream number can be typed, Next stops at the
   capture's last stream instead of stepping into empty ones, and a direction
   that sent only acknowledgements says so instead of drawing empty axes. [3913033]
+- Compare Packets: Previous and Next Difference (F7, Shift+F7, as in VS
+  Code's diff editor) step through the fields that differ, saying "2 of
+  14"; two identical packets say why nothing is listed, with a Show All
+  Fields button; and a pair that can't be read no longer leaves the
+  previous pair's table under the error.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
