@@ -48,6 +48,11 @@ async function lastOfType(log, type) {
   return msg;
 }
 
+/** Whether the page's focused element matches `selector`. */
+function focusedMatches(page, selector) {
+  return page.evaluate((sel) => !!document.activeElement?.matches(sel), selector);
+}
+
 const maybe = deps && HAVE_TSHARK ? suite : suite.skip;
 
 const TITLES = {
@@ -255,12 +260,22 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     const { page, log } = await openStats("conversations");
     await waitRows(page, 1);
     assert.equal(await page.textContent(".panel-title"), "TCP Conversations");
+    // The table takes the focus when it arrives (nothing else had it), so
+    // the arrows work at once.
+    assert.ok(await focusedMatches(page, "table.stats"), "the table has the focus");
     assert.deepEqual((await rows(page))[0].slice(0, 3), [
       "192.168.1.10:50000",
       "93.184.216.34:80",
       "11",
     ]);
 
+    await page.selectOption("select[aria-label='Address type']", "udp");
+    await waitRows(page, 4);
+    // A control the user chose keeps the focus when the new rows come.
+    await page.focus("select[aria-label='Address type']");
+    await page.selectOption("select[aria-label='Address type']", "tcp");
+    await waitRows(page, 1);
+    assert.ok(await focusedMatches(page, "select[aria-label='Address type']"));
     await page.selectOption("select[aria-label='Address type']", "udp");
     await waitRows(page, 4);
     // Each row's activity over time, named by its busiest interval (after the rows).
@@ -585,6 +600,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
   test("IO graph: line chart with crosshair tooltip, keyboard and metric switch", async () => {
     const { page } = await openStats("io");
     await page.waitForSelector(".chart svg .series-line");
+    assert.ok(await focusedMatches(page, ".chart"), "the chart has the focus: arrows walk it");
     assert.ok((await page.getAttribute(".chart svg .series-line", "d")).startsWith("M"));
     assert.ok((await page.$$eval(".chart .axis text", (t) => t.length)) >= 4);
     const box = await page.locator(".chart svg").boundingBox();
@@ -1243,6 +1259,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       await page.setContent(renderPanelHtml(origin, "objects.js"), { waitUntil: "load" });
       pages.push(problems);
       await waitRows(page, 7);
+      assert.ok(await focusedMatches(page, "table.stats"), "the list has the focus");
       const all = await rows(page);
       assert.deepEqual(all[0], ["6", "HTTP", "example.com", "image/png", "776 B", "logo.png"]);
       assert.deepEqual(
@@ -1333,6 +1350,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       }
     });
     await page.waitForFunction(() => document.querySelectorAll(".flow-row").length === 26);
+    assert.ok(await focusedMatches(page, ".flow-scroll"), "the graph's list has the focus");
     const nodes = await page.$$eval(".flow-node", (els) => els.map((e) => e.textContent));
     assert.deepEqual(nodes.slice(0, 3), ["02:00:00:00:00:01", "Broadcast", "192.168.1.10"]);
     assert.equal(nodes.length, 8);
@@ -1406,6 +1424,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       "Stevens: one segment per data packet",
     );
     assert.match(await page.textContent(".status"), /data segments/);
+    assert.ok(await focusedMatches(page, ".chart"), "the chart has the focus");
     await page.screenshot({
       path: process.env.PCAP_SCREENSHOTS
         ? `${process.env.PCAP_SCREENSHOTS}/tcp-stevens.png`
@@ -1581,6 +1600,10 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       );
       assert.equal(await page.textContent(".panel-title"), "VoIP Calls · voip.pcap");
       assert.match(await page.textContent(".status"), /^2 calls, 2 streams$/);
+      assert.ok(
+        await focusedMatches(page, "#voip-calls tr[aria-selected='true']"),
+        "the selected call has the focus",
+      );
       const [call, busy] = await cells("#voip-calls");
       assert.deepEqual(call.slice(1, 5), ["SIP", "alice@10.0.0.1", "bob@10.0.0.2", "Completed"]);
       assert.equal(call[6], "0:01", "answered for about a second");
@@ -2721,6 +2744,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     );
     assert.ok(top.length >= 4 && top.every(([, open]) => open === "true"), String(top));
     assert.equal(await page.getAttribute(".packet-node.selected", "tabindex"), "0");
+    assert.ok(await focusedMatches(page, ".packet-node.selected"), "the tree has the focus");
     // Pick the DNS query name: its bytes are highlighted, filters are offered.
     await page.click("button[aria-label='Expand all']");
     await page.click(".packet-node:text-is('Name: example.com')");

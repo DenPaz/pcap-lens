@@ -140,6 +140,9 @@
       }
       state.dir = bytes[1] > bytes[0] ? 1 : 0;
       draw();
+      if (msg.result.points.length) {
+        kit.focusIfIdle(chart);
+      }
     } else if (msg.type === "error" && msg.id === state.queryId) {
       status.textContent = "";
       if (!msg.cancelled) {

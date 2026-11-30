@@ -258,7 +258,13 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   element builders `h` and `s` (SVG), icon buttons, row menus, `copied`:
   a copy button shows a check and "Copied" for 1.5 s at its old width, and
   `#panel-announce`, a polite live region, says "Copied" for menu copies
-  too; the viewer's `copy()` announces through `#announce`); `main.js` = the editor's entry, an ES module (`<script
+  too; the viewer's `copy()` announces through `#announce`; `focusIfIdle`:
+  a panel's table, list, tree or chart takes the focus when its first
+  content arrives and nothing in the panel has it (statistics (the I/O
+  graph's chart), Export Objects, flow and TCP graphs, VoIP's selected
+  call, the packet window), so the arrows work at once; stats.js's
+  `buildToolbar` puts the focus back on the control it rebuilt, by id or
+  `aria-label`); `main.js` = the editor's entry, an ES module (`<script
 type="module" nonce>`: imports inherit the nonce, and VS Code's resource
   server allows the CORS fetch) that imports `viewer/*.js`, one module per
   part of the UI (`core` = shared state, constants, element lookups and

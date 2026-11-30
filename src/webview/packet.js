@@ -354,6 +354,7 @@
       renderTree();
       renderHex();
       updateActions();
+      kit.focusIfIdle(treeBox.querySelector('[tabindex="0"]'));
     } else if (msg.type === "error") {
       status.textContent = msg.message;
     }

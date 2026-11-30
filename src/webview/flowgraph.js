@@ -125,6 +125,9 @@
         layout();
       }
       render();
+      if (first && state.total) {
+        kit.focusIfIdle(scroller);
+      }
     } else if (msg.type === "error") {
       const query = state.queries.get(msg.id);
       state.queries.delete(msg.id);

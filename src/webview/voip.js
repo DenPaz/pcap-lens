@@ -927,6 +927,10 @@
         renderRegistrations();
         resetCallAudio();
         audio.classList.add("hidden");
+        kit.focusIfIdle(
+          callsTable.querySelector('tr[aria-selected="true"]') ??
+            app.querySelector('tbody tr[tabindex="0"]'),
+        );
         return;
       }
       case "analysis":

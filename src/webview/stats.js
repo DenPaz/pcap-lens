@@ -373,7 +373,27 @@
     return entries;
   }
 
+  /**
+   * Build the toolbar for the kind and its choices, keeping the focus on the
+   * control that had it (a change of type rebuilds it: the focus fell to the
+   * page, and a keyboard user had to Tab back from the top).
+   */
   function buildToolbar() {
+    const active = document.activeElement;
+    const was =
+      active && toolbar.contains(active)
+        ? { id: active.id, name: active.localName, label: active.getAttribute("aria-label") }
+        : null;
+    drawToolbar();
+    if (was && (was.id || was.label)) {
+      const again = [...toolbar.querySelectorAll(was.name)].find((e) =>
+        was.id ? e.id === was.id : e.getAttribute("aria-label") === was.label,
+      );
+      /** @type {HTMLElement | undefined} */ (again)?.focus();
+    }
+  }
+
+  function drawToolbar() {
     toolbar.replaceChildren();
     if (state.kind === "conversations" || state.kind === "endpoints") {
       const select = h("select", { "aria-label": "Address type" });
@@ -693,6 +713,8 @@
       }
       state.resultId = msg.id;
       render();
+      // (The I/O graph's chart: its arrows walk the intervals.)
+      kit.focusIfIdle(state.kind === "io" ? chartBox : tableBox.querySelector("table.stats"));
     } else if (msg.type === "activity" && msg.id === state.resultId && state.table) {
       // Conversations' and endpoints' activity over time, after their rows
       // (the same table, row for row).

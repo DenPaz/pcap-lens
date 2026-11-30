@@ -174,6 +174,7 @@
       cancelBtn.classList.add("hidden");
       buildProtocols();
       render();
+      kit.focusIfIdle(tableBox.querySelector("table.stats"));
     } else if (msg.type === "error") {
       state.loading = false;
       cancelBtn.classList.add("hidden");
