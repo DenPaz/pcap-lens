@@ -613,20 +613,56 @@
     if (to < 0 || to >= items.length) {
       return;
     }
+    const pressed = captureActionLabel();
     const [item] = items.splice(pos, 1);
     items.splice(to, 0, item);
     state.openAt = items.indexOf(null);
     state.files = /** @type {CaptureFile[]} */ (items.filter((f) => f !== null));
     renderCaptures();
+    if (pressed) {
+      // The same button of the moved capture, else (it reached an end) its other arrow.
+      const row = capturesBox.querySelectorAll("tbody tr")[to];
+      kit.focusFirst(
+        row?.querySelector(`button[aria-label="${window.CSS.escape(pressed)}"]`),
+        ...(row?.querySelectorAll(".replay-capture-actions button") ?? []),
+      );
+    }
+  }
+
+  /** The aria-label of a capture row's button that has the focus, if one does. */
+  function captureActionLabel() {
+    const active = document.activeElement;
+    return active &&
+      capturesBox.contains(active) &&
+      active.matches(".replay-capture-actions button")
+      ? active.getAttribute("aria-label")
+      : null;
   }
 
   /** @param {number} i */
   function removeFile(i) {
+    const pressed = captureActionLabel();
+    const pos = listed().indexOf(state.files[i] ?? null);
     const [file] = state.files.splice(i, 1);
     if (i < state.openAt) {
       state.openAt -= 1;
     }
     renderCaptures();
+    if (pressed) {
+      // The next capture's Remove (now in its row), else the one above, else Add Captures….
+      const rows = capturesBox.querySelectorAll("tbody tr");
+      const removeIn = (/** @type {Element | undefined} */ row) =>
+        row?.querySelector('.replay-capture-actions button[aria-label^="Remove "]');
+      kit.focusFirst(
+        removeIn(rows[pos]),
+        removeIn(rows[pos - 1]),
+        capturesBox.querySelector('.replay-capture-actions button[aria-label^="Remove "]'),
+        addCapturesBtn,
+      );
+    }
+    if (file) {
+      kit.announce(`Removed ${baseName(file.path)}.`);
+    }
     if (file?.enabled) {
       requestTargets();
     }

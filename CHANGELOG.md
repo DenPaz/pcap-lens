@@ -36,6 +36,10 @@ commit) that made it. The format follows
   packet list (6 packets shown), with Match case on") instead of "Not
   found", and closing the find bar stops a search still running, which
   jumped to its match after the bar was gone. [c68e340]
+- Removing a coloring rule, or moving and removing a capture in Replay to…,
+  keeps the keyboard focus in the list (the next row's button, else the
+  one above) instead of sending it to the top of the panel, and a screen
+  reader hears what was removed.
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a

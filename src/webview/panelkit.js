@@ -219,6 +219,27 @@
     }
   }
 
+  /**
+   * Focus the first candidate that can take it (on the page, not disabled,
+   * not hidden): where the focus goes after a row it was in is redrawn,
+   * moved or removed, which left it on the page.
+   * @param {...(Element | null | undefined)} candidates
+   */
+  function focusFirst(...candidates) {
+    for (const c of candidates) {
+      if (
+        c instanceof HTMLElement &&
+        c.isConnected &&
+        !(/** @type {HTMLButtonElement} */ (c).disabled) &&
+        c.getClientRects().length
+      ) {
+        c.focus();
+        return c;
+      }
+    }
+    return null;
+  }
+
   /** @type {any} */ (window).PcapPanel = {
     h,
     s,
@@ -229,5 +250,6 @@
     announce,
     copied,
     focusIfIdle,
+    focusFirst,
   };
 })();

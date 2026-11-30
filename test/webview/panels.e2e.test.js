@@ -1190,6 +1190,21 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       "focus follows the moved rule",
     );
     await page.click("table.rules tbody tr[data-id] >> nth=3 >> button[aria-label='Remove rule']");
+    // The focus stays in the list (the rule above's Remove: it was the last
+    // rule), and a screen reader hears which rule went.
+    assert.ok(
+      await page.evaluate(
+        () =>
+          document.activeElement ===
+          document
+            .querySelectorAll("table.rules tbody tr[data-id]")[2]
+            ?.querySelector("button[aria-label='Remove rule']"),
+      ),
+      "the focus went to the rule above's Remove",
+    );
+    await page.waitForFunction(
+      () => document.querySelector("#panel-announce")?.textContent === "Removed rule ARP.",
+    );
     await page.uncheck("table.rules tbody tr[data-id] >> nth=0 >> input[type=checkbox]");
     assert.deepEqual(await rowsOf(), [
       { on: false, name: "DNS", filter: "dns", sample: "rgb(200, 226, 255)" },
@@ -3142,6 +3157,9 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       // The open capture can play later too: it moves like the others.
       assert.ok(await page.isDisabled('button[aria-label="Play replay.pcap earlier"]'));
       await page.click('button[aria-label="Play replay.pcap later"]');
+      // Moved to the end, its "later" button is disabled: the focus went to
+      // its "earlier" one, not to the page.
+      assert.ok(await focusedMatches(page, 'button[aria-label="Play replay.pcap earlier"]'));
       assert.deepEqual(
         (await captureRows()).map((r) => r[0]),
         ["later.pcap", "replay.pcap (open in the viewer)"],
@@ -3248,7 +3266,10 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       assert.equal(await moreOpen(), true, "a setup with other captures opens the section");
       // (Back to the open capture alone, its destinations as before.)
       await page.click(`.replay-capture-list button[aria-label="Remove gone.pcap"]`);
-      await page.click(`.replay-capture-list button[aria-label="Remove later.pcap"]`);
+      // The focus goes to another capture's Remove, then to Add Captures….
+      assert.ok(await focusedMatches(page, 'button[aria-label="Remove later.pcap"]'));
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.activeElement?.id === "replay-add-captures");
       assert.equal(await page.textContent("#replay-more-count"), "");
       // A setup of the open capture alone leaves the section as it is.
       await page.click("#replay-more > summary");

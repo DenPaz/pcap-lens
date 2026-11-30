@@ -268,7 +268,12 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   graph's chart), Export Objects, flow and TCP graphs, VoIP's selected
   call, the packet window), so the arrows work at once; stats.js's
   `buildToolbar` puts the focus back on the control it rebuilt, by id or
-  `aria-label`); `main.js` = the editor's entry, an ES module (`<script
+  `aria-label`; `focusFirst(...candidates)` focuses the first that is on
+  the page, enabled and shown: a rule removed in the coloring editor hands
+  the focus to the next rule's Remove, else the one above, else Add Rule,
+  and a capture moved or removed in Replay keeps it on the same button,
+  the other arrow at an end, another Remove or Add Captures…, each with
+  an announcement; they redrew the list and left it on the page); `main.js` = the editor's entry, an ES module (`<script
 type="module" nonce>`: imports inherit the nonce, and VS Code's resource
   server allows the CORS fetch) that imports `viewer/*.js`, one module per
   part of the UI (`core` = shared state, constants, element lookups and
