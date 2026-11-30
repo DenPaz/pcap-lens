@@ -70,7 +70,7 @@ dissector you pick).
   bit, as in Wireshark.
 - **Show Packet Bytes**: a field's bytes decoded (Base64, gzip/deflate, hex,
   percent, quoted-printable, ROT13) and shown as text, hex dump, C/Rust array,
-  YAML or image.
+  YAML or image, whole or a range of its bytes.
 - **Show Packet in New Window** and **Show File Format** (the pcap/pcapng
   blocks of the file itself).
 - **Columns**: sort by any column, add custom columns from any field, hide,
@@ -80,7 +80,8 @@ dissector you pick).
   Filter…_ and _Colorize Conversation_; colors adapt to dark and
   high-contrast themes.
 - **Overview strip** of colors, marks, comments and Find matches beside the
-  list; **status bar** with the selected field and the expert summary.
+  list; **status bar** with the selection, the selected field and the expert
+  summary, which keeps the packet counts on a narrow editor.
 - **Quick view** of late packets in huge captures (0.3 s instead of a full
   pass), replaced by the exact one when ready.
 - **Packet comments** in pcapng files, with undo and save; **name
@@ -92,15 +93,17 @@ dissector you pick).
 ### Filters and navigation
 
 - **Display filters** in Wireshark syntax, validated as you type (the part
-  tshark refuses is underlined, fields, operators and values in colour), with
-  autocomplete from tshark's fields (Lua ones too), history, saved filters
-  and one-click **filter buttons**.
+  tshark refuses is underlined and its reason shown, fields, operators and
+  values in colour), with autocomplete from tshark's fields (Lua ones too),
+  history, saved filters and one-click **filter buttons**.
 - **Filter builder**: find a field by name or description, pick a relation
   and a value seen in the capture.
 - **Streaming filters** show matches as they are found; when nothing
   matches, the list says why (a missing field, a case-sensitive comparison).
 - **Find Packet** (`Ctrl+F`) by filter, text, regex or hex, in the bytes, the
-  list or the details.
+  list or the details; when nothing matches it says where it looked.
+- **Go to Packet** (`Ctrl+G`) takes `1,234` or `#42`, and says why a packet
+  isn't shown (hidden by the filter, past the last one, not read yet).
 - **Frame links**, back/forward history, related-packet marks, conversation
   stepping, **marks**, **ignored packets** and **multi-select**.
 - **Compare packets**: two packets' details side by side, differences marked.
@@ -112,7 +115,9 @@ dissector you pick).
 Each report opens beside the capture, can be limited to the current filter,
 and its rows apply or prepare a filter, go to a packet or copy. Type in
 _Filter rows_ (or press Ctrl+F) to narrow a table to the rows holding your
-words, instantly.
+words, instantly. Tables work from the keyboard (arrows select, `Enter` goes
+to the packet), and **Stop** ends a slow report on a big capture, keeping
+the table shown before.
 
 - **Capture Overview**: the capture at a glance, on one page: totals and
   rates, packets over time, top addresses, protocols, TCP services, and HTTP,
@@ -141,9 +146,10 @@ words, instantly.
   credentials sent in the clear.
 - **Network**: IPv4/IPv6, UDP multicast streams, resolved addresses, SCTP.
 - **Follow stream**: TCP, UDP, TLS, HTTP, HTTP/2, QUIC and WebSocket, as
-  ASCII, UTF-8/16, EBCDIC, hex, C arrays, raw or YAML, with search and
-  _Filter Out This Stream_.
-- **TCP stream graphs**: Stevens, throughput, round-trip time, window.
+  ASCII, UTF-8/16, EBCDIC, hex, C arrays, raw or YAML, each direction or
+  both, with search and _Filter Out This Stream_.
+- **TCP stream graphs**: Stevens, throughput, round-trip time, window; type
+  a stream number or step through the capture's streams.
 - **VoIP**: SIP, H.323, MGCP and IAX2 calls with call flow, RTP analysis
   (loss, jitter, RTCP), MOS estimate, DTMF, media problems, and audio to play
   (stereo, with a waveform) or save (G.711, G.722, G.726, L16).
@@ -235,7 +241,10 @@ capture data needs your consent first, and addresses become stand-ins such as
 
 ## Keyboard shortcuts
 
-`Cmd` for `Ctrl` on macOS; `?` in the viewer lists them all.
+`Cmd` for `Ctrl` on macOS; `?` in the viewer lists them all. Everything
+works from the keyboard: panels open with their table, list or chart
+focused, and screen readers hear what an action did ("6 of 26 packets match
+the filter.", "Copied").
 
 | Key                               | Action                                 |
 | --------------------------------- | -------------------------------------- |
@@ -250,6 +259,7 @@ capture data needs your consent first, and addresses become stand-ins such as
 | `Shift+Right`                     | Details: expand the field's subtree    |
 | `Ctrl+A`, `Shift`/`Ctrl`+click    | Select all, select a range or more     |
 | `Shift+F10`                       | Context menu                           |
+| `?`                               | List every key                         |
 
 ## Settings
 
@@ -347,6 +357,7 @@ and Lua dissectors come from user settings only.
 | `ip.geoip.*` filters match nothing on Ubuntu | Same file: add `/usr/bin/mmdbresolve mrix,` (tshark's GeoIP lookup helper).                                                                                  |
 | A Lua dissector or plugin isn't applied      | _PCAP: Show Log_; tshark ignores Lua and personal plugins as root; plugins must match your Wireshark version.                                                |
 | TLS stays encrypted                          | The key log must hold the capture's sessions (set `SSLKEYLOGFILE` before capturing).                                                                         |
+| A report on a big capture runs for minutes   | **Stop** beside the panel's status ends it; _Limit to display filter_ counts fewer packets.                                                                  |
 | Huge files open slowly                       | That is tshark's speed; `"pcapViewer.prefs": { "tcp.analyze_sequence_numbers": false }` helps.                                                               |
 
 ## Security
