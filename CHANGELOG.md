@@ -7,6 +7,12 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- Replay to… left out a packet whose timestamp's nanoseconds field holds a
+  second or more (a damaged capture), and the overview's timeline put it at
+  the start; both now read it as tshark does when it saves the packet.
+
 ## 0.39.0 — 2026-12-01
 
 ### Fixed

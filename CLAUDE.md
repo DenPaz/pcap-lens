@@ -3190,6 +3190,13 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   0 of 186 packets: the filter pass (`_run_filter`, also behind
   `count_matches`) took a crashed tshark's matches as the result and
   cached them; it and the field passes of `filterhelp` use `broke` now.
+  The weekly runs of 2026-11 (16, 23, 30) found `file_pcap_coverage`'s
+  ninth packet, whose nanoseconds field holds 1.5 s: tshark prints it as
+  it is (`13.(1499993000 nanoseconds)`, in `frame.time_epoch` cut short:
+  `1700000013.(1500000000 nanosec`) and writes it as 1.5 s later when it
+  saves the capture, so the replay (`float()`) dropped the packet its
+  pcapng copy kept; `navigation.parse_ns` reads that form as tshark saves
+  it, and the replay (`replay._seconds`) and `overview.nanoseconds` use it.
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage

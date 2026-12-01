@@ -81,6 +81,16 @@ def test_parse_record() -> None:
     assert replay.parse_record(syn) == Record(
         1, 0.0, "tcp", 0, "10.0.0.1", 5000, "10.0.0.2", 80, syn=True, seq=7
     )
+    # A nanoseconds field of a second or more: tshark prints it as it is, and the
+    # packet went unreplayed (file_pcap_coverage: its pcapng copy held one more).
+    late = _fields(
+        "eth:ethertype:ip:udp:data", frame__number="9",
+        frame__time_epoch="1700000013.(1500000000 nanosec", ip__src="10.0.0.1",
+        ip__dst="10.0.0.2", udp__stream="0", udp__srcport="5000", udp__dstport="53",
+        udp__payload="00",
+    )  # fmt: skip
+    rec = replay.parse_record(late)
+    assert rec is not None and (rec.frame, rec.time) == (9, 1_700_000_014.5)
     assert replay.parse_record(_line("eth:ethertype:arp", "4", "0.005")) is None
     assert replay.parse_record("garbage") is None
 

@@ -120,6 +120,12 @@ def test_time_helpers() -> None:
     assert navigation.parse_ns("-0.25") == -250_000_000
     assert navigation.parse_ns("") is None
     assert navigation.parse_ns("x") is None
+    # A nanoseconds field of a second or more, as tshark prints it (file_pcap_coverage):
+    # that many seconds more, as tshark writes the packet when it saves it.
+    assert navigation.parse_ns("1700000013.(1500000000 nanosec") == 1_700_000_014_500_000_000
+    assert navigation.parse_ns("13.(1499993000 nanoseconds)") == 14_499_993_000
+    assert navigation.parse_ns("-1.(1500000000 nanoseconds)") == -2_500_000_000
+    assert navigation.parse_ns("1.(x nanoseconds)") is None
     assert navigation.format_seconds(1_234_567_890) == "1.234567"
     assert navigation.format_seconds(-3_000_000) == "-0.003000"
     assert (
