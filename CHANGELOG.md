@@ -14,6 +14,8 @@ commit) that made it. The format follows
   the start; both now read it as tshark does when it saves the packet.
   [a508b90]
 
+[a508b90]: https://github.com/DenPaz/pcap-lens/commit/a508b90
+
 ## 0.39.0 — 2026-12-01
 
 ### Fixed
