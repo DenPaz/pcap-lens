@@ -127,8 +127,8 @@ the table shown before.
 - **General**: conversations and endpoints (each row with a small chart of
   its traffic over time; TCP and UDP conversations can be grouped by their
   two hosts; a GeoIP world map when MaxMind databases are set), protocol
-  hierarchy, expert information, capture properties, flow
-  graph.
+  hierarchy, expert information, capture properties, and a flow graph of
+  the packets between hosts (click or `Enter` goes to a packet).
 - **I/O graphs**: up to eight graphs of packets, bytes or a field's
   SUM/MAX/AVG…, lines or bars, linear or log scale.
 - **Sessions**: **HTTP Requests** (each request with its status, size and
