@@ -43,6 +43,8 @@ export interface VoipCall extends VoipCallData {
 type FromPanel =
   | { type: "ready" }
   | { type: "list"; heuristic: boolean }
+  /** Stop reading the calls (Stop while the list loads). */
+  | { type: "stopList" }
   | { type: "analyse"; id: number; stream: RtpStream }
   | { type: "play"; id: number; stream: RtpStream }
   | { type: "save"; stream: RtpStream; format: "wav" | "raw" }
@@ -136,6 +138,11 @@ export class VoipPanel {
         return this.list(false);
       case "list":
         return this.list(msg.heuristic === true);
+      case "stopList":
+        if (this.listing !== undefined) {
+          this.session.backend?.cancel(this.listing);
+        }
+        return;
       case "analyse":
         return this.analyse(msg.id, msg.stream);
       case "play":
@@ -218,7 +225,10 @@ export class VoipPanel {
       this.calls = { ...result, heuristic };
       this.post({ type: "calls", ...result, heuristic });
     } catch (err) {
-      this.postError(err);
+      // (A newer list replaced this one: its answer is the one to show.)
+      if (this.listing === pending.id) {
+        this.postError(err);
+      }
     } finally {
       if (this.listing === pending.id) {
         this.listing = undefined;
@@ -311,7 +321,8 @@ export class VoipPanel {
           ),
       );
       const reveal = revealLabel();
-      if ((await vscode.window.showInformationMessage(`Saved ${dest.fsPath}`, reveal)) === reveal) {
+      const saved = `Saved the call's audio to ${path.basename(dest.fsPath)}`;
+      if ((await vscode.window.showInformationMessage(saved, reveal)) === reveal) {
         await revealFile(dest.fsPath);
       }
     } catch (err) {
@@ -354,7 +365,9 @@ export class VoipPanel {
           ),
       );
       const reveal = revealLabel();
-      if ((await vscode.window.showInformationMessage(`Saved ${dest.fsPath}`, reveal)) === reveal) {
+      const what = format === "wav" ? "audio" : "RTP payload";
+      const saved = `Saved the stream's ${what} to ${path.basename(dest.fsPath)}`;
+      if ((await vscode.window.showInformationMessage(saved, reveal)) === reveal) {
         await revealFile(dest.fsPath);
       }
     } catch (err) {

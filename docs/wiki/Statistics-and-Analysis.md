@@ -6,11 +6,20 @@ and leaves out ignored packets. Its rows apply or prepare a filter, go to a
 packet or copy; right-click a row for the full menu. The statistics are in
 the editor title's chart menu and in **☰ › Statistics**.
 
+The title and buttons stay in view while a long or wide table scrolls. A
+progress bar runs while tshark works, and **Stop**, beside the status,
+stops a slow report on a big capture; the table shown before stays.
+Reports asked for at the same time share one tshark pass when tshark
+dissects them alike. A panel opens with its table focused: `↑`/`↓`,
+`Home`/`End` and the page keys select rows, `Enter` goes to the row's
+packet (or applies its filter), and a column header sorts with `Enter`.
+
 **Filter rows** (Ctrl+F, ⌘F on macOS) narrows a table to the rows holding
 every word you type, in any column, without running tshark again: a host
 name in HTTP Requests, an address in Conversations. In a tree (Protocol
 Hierarchy, HTTP, DNS) a match keeps its parent rows and its own children.
-Esc clears it; _Copy as CSV_ copies the rows shown.
+Esc clears it; _Copy as CSV_ copies the rows shown. When no row is left,
+the table says so with a _Clear Filter_ button.
 
 ![The protocol hierarchy of the sample capture](https://raw.githubusercontent.com/DenPaz/pcap-lens/main/media/screenshots/statistics.png)
 
@@ -25,7 +34,8 @@ applies its filter, and every card opens its full report.
 ## General
 
 - **Capture File Properties**: packets, times, size, link type, format.
-- **Protocol Hierarchy**, **Conversations** and **Endpoints** (Ethernet,
+- **Protocol Hierarchy** (each share drawn as a bar), **Conversations** and
+  **Endpoints** (Ethernet,
   IPv4, IPv6, TCP, UDP). Each conversation and endpoint gets an
   **Activity** chart: its bytes over the capture, in intervals shared by
   every row (each row on its own scale; hover one for its busiest
@@ -36,7 +46,8 @@ applies its filter, and every card opens its full report.
   pair's), first start, span and activity, and a filter for the pair's
   traffic; its button shows how many connections it holds and opens them
   beneath it. Sorting sorts the pairs and the connections within each;
-  _Filter rows_ opens the pairs it matches. With MaxMind databases
+  _Filter rows_ opens the pairs it matches. `→` and `←` open and close a
+  pair. With MaxMind databases
   (`pcapViewer.geoip.databaseFolders`) the endpoints get country, city and
   AS columns and a world map.
 - **Expert Information**: problems tshark found, by severity, each with its
@@ -44,6 +55,8 @@ applies its filter, and every card opens its full report.
 - **I/O Graph**: up to eight graphs of packets, bytes or a field's
   SUM/COUNT/MAX/MIN/AVG, as lines or bars, on a linear or log scale.
 - **Flow Graph**: the conversation between hosts as arrows over time.
+  Click a row or press `Enter` to go to its packet; the arrows, Page Up/Down
+  and Home/End move through the packets.
 
 ![TCP conversations grouped by hosts, each row with a chart of its traffic over time; a port scan's pair opened to its five connections](https://raw.githubusercontent.com/DenPaz/pcap-lens/main/media/screenshots/conversations.png)
 
@@ -100,9 +113,16 @@ packet.
 - **Follow Stream**: TCP, UDP, TLS, HTTP, HTTP/2, QUIC and WebSocket, as
   ASCII, UTF-8/16, EBCDIC, hex dump, C array, raw or YAML, each direction
   or both, with search. HTTP/2 and QUIC let you pick the stream inside the
-  connection. _Filter Out This Stream_ hides it from the list.
+  connection. _Filter Out This Stream_ hides it from the list. With one
+  direction shown, the status counts its segments, a search that finds
+  nothing says how many matches the other direction holds, and a direction
+  that sent nothing says so, with _Show Entire Conversation_.
 - **TCP Stream Graph**: Stevens (sequence numbers), throughput, round-trip
-  time and window scaling, for one connection.
+  time and window scaling, for one connection. Type a stream number, or
+  step with the previous and next stream buttons (next stops at the
+  capture's last stream);
+  _Switch Direction_ shows the other side, and a direction that sent only
+  acknowledgements says so.
 
 ## VoIP
 
@@ -110,6 +130,7 @@ packet.
 state, release reasons (Q.850), who hung up, ringing and setup times, the
 voice quality of their streams (MOS from the E-model), DTMF and the problems
 found: one-way audio, no RTP, codec mismatch, SSRC change, silences.
+**Stop** stops reading the calls of a big capture; what is shown stays.
 
 - The **call flow** shows the signalling and the media streams; rows go to
   their packets.
@@ -123,4 +144,6 @@ found: one-way audio, no RTP, codec mismatch, SSRC change, silences.
 
 **Export Objects…** lists the files carried over HTTP, SMB, TFTP, IMF
 (e-mail), DICOM and FTP-DATA, with their names, types, sizes and packets,
-and saves one or all of them.
+and saves one or all of them. Narrow the list by protocol or by text
+(`Ctrl+F`, `Esc` clears); double-click or `Enter` goes to an object's
+packet.

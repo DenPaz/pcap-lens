@@ -85,7 +85,13 @@
   const status = h("div", { class: "status", role: "status" });
   const notice = h("div", { class: "notice error hidden", role: "alert" });
   const body = h("div", { class: "bytes-body" });
-  app.append(title, subtitle, toolbar, notice, status, body);
+  // Shown while Start and End cut the bytes: the way back to all of them.
+  const showAllBtn = kit.withIcon(
+    h("button", { type: "button", class: "link hidden", id: "bytes-show-all" }, ["Show All Bytes"]),
+    "unfold",
+  );
+  const statusRow = h("div", { class: "status-row" }, [status, showAllBtn]);
+  app.append(title, subtitle, toolbar, notice, statusRow, body);
 
   const decodeSelect = select("Decode as", DECODES);
   const viewSelect = select("Show as", VIEWS);
@@ -182,9 +188,21 @@
         Number.isInteger(Number(v)) && v !== "" ? Math.min(max, Math.max(0, Number(v))) : fallback;
       state.start = n(startInput.value, 0);
       state.end = Math.max(state.start, n(endInput.value, max));
+      // The boxes show the range applied, not what was typed: an end past the
+      // last byte, a start past the end, or a value that isn't a byte number.
+      startInput.value = String(state.start);
+      endInput.value = String(state.end);
       renderBody();
     });
   }
+  showAllBtn.addEventListener("click", () => {
+    state.start = 0;
+    state.end = -1;
+    startInput.value = "0";
+    endInput.value = String(Math.max(0, state.decoded.length - 1));
+    renderBody();
+    startInput.focus();
+  });
   gotoBtn.addEventListener("click", () => vscode.postMessage({ type: "goto" }));
   copyBtn.addEventListener("click", () => {
     vscode.postMessage({ type: "copy", text: shownText() });
@@ -343,8 +361,14 @@
     notice.classList.toggle("hidden", !state.error);
     const raw = state.field.hex.length / 2;
     const decoded = state.decode !== "none" && !state.error;
+    const total = state.decoded.length;
+    const partial = bytes.length < total;
+    showAllBtn.classList.toggle("hidden", !partial);
     status.textContent =
-      `${bytes.length.toLocaleString()} of ${state.decoded.length.toLocaleString()} bytes` +
+      `${bytes.length.toLocaleString()} of ${total.toLocaleString()} bytes` +
+      (partial
+        ? `, from ${state.start.toLocaleString()} to ${(state.start + bytes.length - 1).toLocaleString()}`
+        : "") +
       (decoded ? ` (decoded from ${raw.toLocaleString()})` : "") +
       (decoded ? state.decodeNote : "");
     const image = state.view === "image";

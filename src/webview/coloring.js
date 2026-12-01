@@ -286,23 +286,53 @@
     if (to < 0 || to >= state.rows.length) {
       return;
     }
+    // (Its ↑/↓ button when clicked: the row's buttons are drawn again.)
+    const pressed = focus ? null : actionLabel();
     const [row] = state.rows.splice(index, 1);
     state.rows.splice(to, 0, row);
     render();
-    // Keep focus on the same control of the moved row (keyboard reordering).
+    // Keep focus on the same control of the moved row (keyboard reordering);
+    // a button that the move disabled (↑ on the first row) hands it to the
+    // other one.
+    const tr = tbody.querySelector(`tr[data-id="${row.id}"]`);
     const cls = focus?.className.split(" ").find((c) => c.startsWith("rule-"));
-    const target = /** @type {HTMLElement | null} */ (
-      tbody.querySelector(`tr[data-id="${row.id}"] ${cls ? `.${cls}` : "input"}`)
-    );
-    target?.focus();
+    if (pressed) {
+      kit.focusFirst(
+        tr?.querySelector(`button[aria-label="${pressed}"]`),
+        ...(tr?.querySelectorAll(".rule-actions button") ?? []),
+      );
+    } else {
+      /** @type {HTMLElement | null | undefined} */ (
+        tr?.querySelector(cls ? `.${cls}` : "input")
+      )?.focus();
+    }
+  }
+
+  /** The aria-label of the rule button that has the focus, if one does. */
+  function actionLabel() {
+    const active = document.activeElement;
+    return active && tbody.contains(active) && active.matches(".rule-actions button")
+      ? active.getAttribute("aria-label")
+      : null;
   }
 
   /** @param {number} index */
   function remove(index) {
+    const pressed = actionLabel();
     const [row] = state.rows.splice(index, 1);
     window.clearTimeout(state.timers.get(row.id));
     state.errors.delete(row.id);
     render();
+    kit.announce(`Removed rule ${row.name || row.filter || index + 1}.`);
+    if (pressed) {
+      // The next rule's Remove (now at this index), else the one above, else Add Rule.
+      const rows = tbody.querySelectorAll("tr[data-id]");
+      kit.focusFirst(
+        rows[index]?.querySelector('button[aria-label="Remove rule"]'),
+        rows[index - 1]?.querySelector('button[aria-label="Remove rule"]'),
+        addButton,
+      );
+    }
   }
 
   function add() {

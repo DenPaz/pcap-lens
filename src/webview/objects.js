@@ -114,13 +114,37 @@
   const tableBox = h("div");
   app.append(title, toolbar, actions, notice, status, tableBox);
 
-  protocolSelect.addEventListener("change", () => {
-    state.protocol = protocolSelect.value;
+  /**
+   * Applies the protocol and text filters: redraws the table and drops a
+   * selection they hide (Save and Go to Packet acted on a row no longer shown).
+   * @param {string} protocol @param {string} text
+   */
+  function setFilter(protocol, text) {
+    state.protocol = protocol;
+    state.text = text;
+    protocolSelect.value = protocol;
+    textInput.value = text;
+    if (state.selected !== null && !shown().some((o) => o.id === state.selected)) {
+      state.selected = null;
+    }
     render();
+  }
+  protocolSelect.addEventListener("change", () => setFilter(protocolSelect.value, state.text));
+  textInput.addEventListener("input", () => setFilter(state.protocol, textInput.value));
+  textInput.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && textInput.value) {
+      e.preventDefault();
+      e.stopPropagation();
+      setFilter(state.protocol, "");
+    }
   });
-  textInput.addEventListener("input", () => {
-    state.text = textInput.value;
-    render();
+  // Ctrl/Cmd+F: the text filter (the webview's own find is not offered).
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      textInput.focus();
+      textInput.select();
+    }
   });
   refreshBtn.addEventListener("click", () => {
     vscode.postMessage({ type: "list" });
@@ -174,6 +198,7 @@
       cancelBtn.classList.add("hidden");
       buildProtocols();
       render();
+      kit.focusIfIdle(tableBox.querySelector("table.stats"));
     } else if (msg.type === "error") {
       state.loading = false;
       cancelBtn.classList.add("hidden");
@@ -276,6 +301,9 @@
       });
       body.append(tr);
     }
+    if (all.length && !rows.length) {
+      body.append(noMatchRow());
+    }
     const table = h("table", { class: "stats", tabindex: "0", "aria-label": "Objects" }, [
       h("thead", {}, [headRow]),
       body,
@@ -290,6 +318,25 @@
     updateActions();
   }
 
+  /** The row a filter that hides every object shows instead, with a way back. */
+  function noMatchRow() {
+    const what = state.text.trim() ? `holds “${state.text.trim()}”` : "is left";
+    const protocol =
+      PROTOCOL_LABELS[/** @type {keyof typeof PROTOCOL_LABELS} */ (state.protocol)] ?? "";
+    const clear = kit.withIcon(
+      h("button", { type: "button", class: "link", id: "objects-clear" }, ["Clear Filter"]),
+      "clear-all",
+    );
+    clear.addEventListener("click", () => {
+      setFilter("", "");
+      kit.focusFirst(tableBox.querySelector("table.stats"), textInput);
+    });
+    const text = `No ${protocol ? `${protocol} ` : ""}object ${what}. `;
+    return h("tr", { class: "no-match" }, [
+      h("td", { colspan: String(COLUMNS.length), class: "empty" }, [text, clear]),
+    ]);
+  }
+
   /** @param {string} text */
   const copy = (text) => {
     vscode.postMessage({ type: "copy", text });
@@ -298,7 +345,7 @@
 
   // A row's menu: right-click, or Shift+F10 / the menu key for the selected row.
   kit.rowMenu(tableBox, {
-    rows: "tbody tr",
+    rows: "tbody tr[data-id]",
     select: (/** @type {HTMLElement} */ tr) => select(Number(tr.dataset.id)),
     entries: (/** @type {HTMLElement} */ _tr, /** @type {HTMLElement | null} */ cell) => {
       const o = selectedObject();

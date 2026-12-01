@@ -162,6 +162,11 @@ function openFind() {
 }
 
 function closeFind() {
+  // (A search still running would jump to its match after the bar closed.)
+  if (findRequest !== null) {
+    cancelRpc(findRequest);
+    findRequest = null;
+  }
   el.findBar.classList.add("hidden");
   scheduleRender(); // (the overview stops showing the matches)
   state.findMatch = null;
@@ -241,7 +246,16 @@ async function find(direction) {
       return;
     }
     if (res.frame === null || res.frame === undefined) {
-      setFindStatus("Not found", true);
+      setFindStatus(
+        lib.findMissText({
+          mode: el.findMode.value,
+          where,
+          caseSensitive: search.caseSensitive,
+          filter: state.appliedFilter,
+          shown: state.total,
+        }),
+        true,
+      );
       return;
     }
     setFindStatus(res.wrapped ? `Packet ${res.frame} (wrapped around)` : `Packet ${res.frame}`);

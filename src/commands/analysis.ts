@@ -7,6 +7,7 @@ import { OverviewPanel } from "../panels/overviewPanel";
 import { PacketPanel } from "../panels/packetPanel";
 import { ReplayPanel } from "../panels/replayPanel";
 import { StatsKind, StatsPanel } from "../panels/statsPanel";
+import { packetNumberProblem, parsePacketNumber } from "../captureModel";
 import { normalizeSequenceParams } from "../sequenceModel";
 import { ComparePanel } from "../panels/comparePanel";
 import { TcpGraphPanel } from "../panels/tcpGraphPanel";
@@ -117,9 +118,16 @@ export function registerAnalysisCommands(
         return undefined;
       }
       if (!ask) {
-        void vscode.window.showInformationMessage(
-          "Pick a request in HTTP Requests (PCAP Statistics) to show it with its response.",
-        );
+        void vscode.window
+          .showInformationMessage(
+            "Pick a request in HTTP Requests (PCAP Statistics) to show it with its response.",
+            "Open HTTP Requests",
+          )
+          .then((choice) =>
+            choice
+              ? vscode.commands.executeCommand("pcapViewer.statistics.httpRequests")
+              : undefined,
+          );
         return undefined;
       }
       return HttpPanel.show(context, session, ask);
@@ -131,9 +139,12 @@ export function registerAnalysisCommands(
         if (!session) {
           return undefined;
         }
-        const total = session.openInfo?.frames ?? 0;
+        const last = session.lastFrame;
         const valid = (n: unknown): n is number =>
-          typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= total;
+          typeof n === "number" &&
+          Number.isInteger(n) &&
+          n >= 1 &&
+          (last === undefined || n <= last);
         // Two packets given (the row menu) or selected; else ask for the second one.
         let frames = (Array.isArray(args?.frames) ? args.frames : []).filter(valid);
         if (!frames.length) {
@@ -158,19 +169,14 @@ export function registerAnalysisCommands(
           const other = await vscode.window.showInputBox({
             title: "Compare Packets",
             prompt: `Compare packet ${first} with packet number…`,
-            validateInput: (text) => {
-              const n = Number(text.trim());
-              return !valid(n)
-                ? `A packet number from 1 to ${total.toLocaleString()}`
-                : n === first
-                  ? "Another packet than the one selected"
-                  : undefined;
-            },
+            placeHolder: "Packet number",
+            validateInput: (text) => packetNumberProblem(text, last, first),
           });
-          if (other === undefined) {
+          const second = other === undefined ? undefined : parsePacketNumber(other);
+          if (second === undefined || second === first) {
             return undefined;
           }
-          frames = [first, Number(other.trim())];
+          frames = [first, second];
         }
         return ComparePanel.show(context, session, [frames[0], frames[1]]);
       },

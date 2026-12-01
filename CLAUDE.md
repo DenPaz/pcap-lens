@@ -220,9 +220,19 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   `src/mcpConfig.ts` the MCP server's command line and configuration
   snippets (pure); `src/commands/mcp.ts` its VS Code registration.
   `src/captureModel.ts` pure capture/editing helpers (file names, durations,
-  date-times as bigint ns); `src/tempCaptures.ts` unsaved captures;
+  date-times as bigint ns; packet numbers as typed, `parsePacketNumber` and
+  `packetNumberProblem` for Go to Packet and Compare with Packet: thousands
+  separators only between groups of three (Codex review: stripping them
+  anywhere read "1,2" as 12), no error in an empty box, no upper bound while the capture is still read,
+  `session.lastFrame`, since `openInfo.frames` is the first batch's count
+  until "done"); `src/tempCaptures.ts` unsaved captures;
   `src/commands/capture.ts` and `editCapture.ts` (start/stop, editing),
-  `src/commands/withBackend.ts` (active or short-lived backend).
+  `src/commands/withBackend.ts` (active or short-lived backend),
+  `src/commands/pickers.ts` (`pickKeepingCurrent`: a single-choice
+  QuickPick that opens on the current choice; `showQuickPick` highlights
+  the first item, so Enter changed the time format, profile, a
+  preference or an extcap option; a smoke test presses Enter and ↓ in the
+  time format picker).
   `src/environment.ts` the setup check (pure); `src/commands/setup.ts` the
   walkthrough's commands and context keys. `src/remote.ts` remote-window
   helpers (pure); `src/commands/reveal.ts` shows saved files.
@@ -253,7 +263,21 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   element builders `h` and `s` (SVG), icon buttons, row menus, `copied`:
   a copy button shows a check and "Copied" for 1.5 s at its old width, and
   `#panel-announce`, a polite live region, says "Copied" for menu copies
-  too; the viewer's `copy()` announces through `#announce`); `main.js` = the editor's entry, an ES module (`<script
+  too; the viewer's `copy()` announces through `#announce`; `focusIfIdle`:
+  a panel's table, list, tree or chart takes the focus when its first
+  content arrives and nothing in the panel has it (statistics (the I/O
+  graph's chart), Export Objects, flow and TCP graphs, VoIP's selected
+  call, the packet window), so the arrows work at once; stats.js's
+  `buildToolbar` puts the focus back on the control it rebuilt, by id or
+  `aria-label`; `focusFirst(...candidates)` focuses the first that is on
+  the page, enabled and shown: a rule removed in the coloring editor hands
+  the focus to the next rule's Remove, else the one above, else Add Rule,
+  and a capture moved or removed in Replay keeps it on the same button,
+  the other arrow at an end, another Remove or Add Captures…, each with
+  an announcement; they redrew the list and left it on the page; Replay's
+  `renderCaptures` also keeps the focused control's `aria-label` across any
+  redraw, since the targets' answer, late on macOS CI, redrew the list under
+  the focus); `main.js` = the editor's entry, an ES module (`<script
 type="module" nonce>`: imports inherit the nonce, and VS Code's resource
   server allows the CORS fetch) that imports `viewer/*.js`, one module per
   part of the UI (`core` = shared state, constants, element lookups and
@@ -926,7 +950,12 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   current direction and format, per segment (a match can't span two), and
   rebuilds the segments with `<mark class="find-match">` text nodes (never
   markup); Enter / Shift+Enter / the arrows move `current` (wrapping,
-  scrolled into view), Esc clears, Ctrl/Cmd+F focuses it. _Filter Out This
+  scrolled into view), Esc clears, Ctrl/Cmd+F focuses it. With one direction
+  shown, the status counts its segments ("3 of 9 segments (one direction)"),
+  "No matches" adds how many the other direction holds (`noMatchText`), and
+  a direction that sent nothing says so (`p.follow-empty`, "a → b sent no
+  payload.") with _Show Entire Conversation_ (`#follow-show-both`, the focus
+  then on the direction select) instead of a blank page. _Filter Out This
   Stream_ posts `filterOut {expr}` (`lib.streamFilter`); the host applies
   `settingsModel.filterOutExpr(currentFilter, expr)`: `(current) && !(…)`, or
   only `!(…)` when there is no filter or it is that stream's.
@@ -938,7 +967,10 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   scrolled the buttons away with the page); `.panel-busy` (base.css's
   `.progress-bar`, fixed along the top) slides while a query runs and fills
   when the pass reports progress (StatsPanel forwards `onProgress` as
-  `progress {id, fraction}`; "Running tshark… 42%"). The table is a `grid`
+  `progress {id, fraction}`; "Running tshark… 42%"). `#stats-stop` (beside
+  the status in `.status-row`, shown while a query runs) posts `cancel`;
+  the cancelled answer then says "Stopped." (the table before stays), and a
+  focus on the button moves to the table when it hides. The table is a `grid`
   (`tabindex` 0, `aria-activedescendant` = the selected row's
   `stats-row-<index>` while it is drawn, rows `aria-selected`): ↑/↓,
   Home/End and the page keys move the selection (`tableKey`, through rows
@@ -957,7 +989,8 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   `lib.searchRows` (every word in the cells as shown; in a tree a match
   keeps its parents and its children), debounced, after sorting; the status
   says how many are shown, Copy as CSV copies them, and a selection it hides
-  is dropped. Sizes like "12 kB" are
+  is dropped; when no row is left, the table's `tr.no-match` says so with a
+  _Clear Filter_ button (`#stats-search-clear`, the focus then on the table). Sizes like "12 kB" are
   converted with SI units. tshark 4.6 adds a top-level `frame` row to the
   protocol hierarchy (eth at depth 1, dns at 4; 4.2: 0 and 3), so tests check
   parent rows ("dns one level below udp") and totals, never absolute depths.
@@ -1104,6 +1137,15 @@ activity, rows}`, which the webview merges row for row into the table of
   `\.` escapes, which tshark refuses in strings). The webview shows missing
   fields (with Protocol Hierarchy), case hints with Apply, else "Every field
   occurs…" with _Values of <field>…_ buttons that open the builder.
+  A button there that had the focus goes away when the panel hides or is
+  redrawn, which left the focus on the page (Tab began at the top):
+  `renderEmpty` puts it on the packet list, or on the button of the same
+  name after a redraw (the hints arriving). **Announcements**: the status
+  bar's counts aren't a live region, so `core.announce` says what an action
+  did through `#announce` (polite): a filter's matches when it is done
+  (`lib.filterAnnouncement`: "6 of 26 packets match the filter.", "Filter
+  cleared…"; none for no match, which the empty list's own region says)
+  and copies ("Copied").
 - **Filter builder** (`viewer/builder.js`, `lib.builderOperators`,
   `filterLiteral`, `builderTerm`, backend `field_values {field, limit}` and
   `field_index {words}`; the `#filter-build` button, viewer command
@@ -1400,7 +1442,10 @@ plugins` (never cached, so a plugin just installed shows up) through
   named after the field, YAML `!!binary`). The image view takes
   `lib.imageMime` (PNG, JPEG, GIF, WebP, BMP, ICO, SVG by magic) as a data:
   URL in an <img> (the panels' CSP already allows `img-src data:`; an SVG
-  can't run scripts there). Start/end bytes cut what is shown and saved;
+  can't run scripts there). Start/end bytes cut what is shown and saved
+  (the boxes are rewritten with the range applied: an end past the last
+  byte, a start past the end; the status names it, "5 of 13 bytes, from 7
+  to 11", with _Show All Bytes_, `#bytes-show-all`, the focus then on Start);
   Save as… writes the text shown, Save Raw… the decoded bytes (base64 to
   the host), Copy the text.
 - **Packet window and file format** (`panels/packetPanel.ts`, `packet.js`,
@@ -1730,7 +1775,10 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   save dialog suggests `safeFileName`), `dir` for many (`safe_name`,
   `unique_path` → `name (1).ext`, never overwriting); object bytes never pass
   through JSON-RPC or the webview. The panel filters by protocol and text
-  (`lib.filterObjects`), sorts, and goes to the packet on double-click/Enter.
+  (`lib.filterObjects`; `setFilter` drops a selection they hide, which Save
+  and Go to Packet still acted on; Ctrl/Cmd+F focuses the text, Esc clears
+  it; nothing left = a `tr.no-match` row with _Clear Filter_, `#objects-clear`),
+  sorts, and goes to the packet on double-click/Enter.
   `objects.pcap` (generate.py) has HTTP (PNG, gzip+chunked text, a POST body,
   a body served twice), a two-block TFTP read and an SMTP mail.
 - **Packet comments** (`comments.py`; `set_comments`, `packet_comments`,
@@ -1783,7 +1831,19 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   too, measured with its drawing in it, since `.voip-flow:empty` is hidden),
   cut by the label font's measured character width (`panelkit.charWidth`;
   the guessed 7 px cut them too late). It follows the capture's
-  filter: `PcapEditorSession.onDidChangeFilter` → "reset".
+  filter: `PcapEditorSession.onDidChangeFilter` → "reset". `#app` is
+  `fixed-head` (as the statistics panel) and `.flow-scroll` takes what the
+  title and toolbar leave (`flex: 1 1 0`): with only `min-height` on
+  `#app`, flex beat the scroller's `height`, it grew to every row, the page
+  scrolled and `render` drew them all (the cap's ~384k SVG rows on a big
+  capture). Keys: ↑/↓, Page Up/Down (a screenful less one), Home/End and
+  Enter; ↑/↓ with nothing selected start at the first row drawn
+  (`state.firstShown`; it was packet 1 wherever the view was). A move onto
+  a row whose page hasn't come (`moveTo`) asks for it and keeps the index in
+  `state.pending` (the selection cleared meanwhile; an Enter then sets
+  `gotoPending`, and the arrival goes to the packet: it did nothing, Codex
+  review), and the page's arrival selects it: ↓ at a page's end did
+  nothing.
 - **TCP stream graphs** (`tcp_graph {stream | frame}`, `TcpGraphPanel`,
   `tcpgraph.js`): one `-Y tcp.stream == N` pass (fields `_TCP_GRAPH_FIELDS`;
   FT_NONE flags like `tcp.analysis.retransmission` print 1 when set) parsed
@@ -1796,7 +1856,11 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   window as a line plus bytes in flight), starts with the direction that
   sent more data, draws at most 6000 marks, and puts the time axis around the
   stream (`lib.niceRange`). One panel per editor; showing it again switches
-  stream. Opened from the command or the row menu (`tcpGraph` message).
+  stream; a stream number can be typed (`#tcp-stream`). Stream numbers have
+  no gaps, so the first one without packets (`state.end`) ends Next ("There
+  is no TCP stream 1: stream 0 is the capture's last.", the focus moving to
+  Previous), and a direction that sent no data hides the empty axes and says
+  so, the focus on Switch Direction (the window graph still draws its line). Opened from the command or the row menu (`tcpGraph` message).
 - **Compare packets** (`pcapViewer.comparePackets {frames}`,
   `ComparePanel`, `compare.js`, `lib.comparePackets`): one panel per editor
   (showing it again compares the new pair). The row menu posts `compare`
@@ -1814,7 +1878,21 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   layout, labels wrap) marks rows with a diff Codicon plus visually hidden
   text, colors cells with the diff editor's removed/inserted backgrounds,
   and shows only differing rows (with their parents) by default, at most
-  5000 rows.
+  5000 rows. _Previous/Next Difference_ (`#cmp-prev`/`#cmp-next`, F7 /
+  Shift+F7 anywhere in the panel, as VS Code's diff editor) step through
+  the rows whose status isn't `same` (not their parents), wrapping
+  around, through the rows drawn only (`drawn`: past `MAX_ROWS` a step
+  announced a difference it couldn't mark or show; Codex review):
+  `state.current` (a row object, so Only differences keeps it;
+  a new pair starts over) is `tr.cmp-current` with `aria-current`,
+  scrolled into view, `#cmp-position` says "2 of 14" and the step is
+  announced ("Difference 2 of 14: Differs, …"). The table takes the focus
+  when the pair arrives (`focusIfIdle`). Identical packets with Only
+  differences on list nothing: `p.cmp-same` says why with _Show All
+  Fields_ (`#cmp-show-all`, the focus then on the table). A pair that
+  can't be read clears the table and the Go to buttons, the title naming
+  the pair asked for (`state.loading`): the previous pair's table stayed
+  under the error.
 - **Live capture** (`capture.py`, `capture_start {dest, interfaces, filter,
 limits: {packets, seconds, bytes}, promiscuous, snaplen}` + the open
   parameters minus `path`/`cache`, `capture_stop`, `list_interfaces` =
@@ -1855,7 +1933,8 @@ filesize` needs a file) block by block: one chunk can hold many blocks, so
   view is `stale` (the same filter reruns) and never cached
   (`_Filtering.during_capture`); the webview reapplies the filter when a
   capture's index is done. Host: _PCAP: Start Capture…_ (`commands/capture.ts`:
-  interface QuickPick with the last choice checked, filter InputBox validated
+  interface QuickPick with the last choice checked (Enter on an unchecked
+  interface takes it: `checkedOrActive`; it used to end without a word), filter InputBox validated
   by the backend, debounced) creates an empty unsaved capture
   (`newTemporaryCapture`, named by `captureFileName`) and `queueCapture`s the
   request, so the document's first load sends `capture_start` (a failed start
@@ -2184,7 +2263,10 @@ style-src 'unsafe-inline'`: it holds untrusted packet text). Top 20 rows by
   `globalStorageUri/audio/<random>` (a `localResourceRoot`, removed with the
   panel) and posts its `asWebviewUri`; `panelHtml(…, {media: true})` adds
   `media-src cspSource`, so audio never goes through postMessage. The panel:
-  calls table, call flow (`lib.callFlow`: SIP rows plus one dashed row per
+  calls table (`#voip-stop` beside the status while the calls are read
+  posts `stopList`, which cancels `voip_calls`; a list replaced by a newer
+  one posts no error, so its cancel doesn't end the newer one's reading),
+  call flow (`lib.callFlow`: SIP rows plus one dashed row per
   linked stream; SIP rows go to their packet, RTP rows select the stream),
   streams table (a call's streams highlighted), analysis (summary, jitter
   chart with flagged packets, `lib.rtpProblems` as links). `voip.pcap`
@@ -3421,7 +3503,10 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
     hit `state.findMatch` makes `revealFindMatch` (from `showDetail`, or at
     once when that packet is already shown) select the first tree node
     whose label matches (`lib.findTreeMatch`, the browser's RegExp; a
-    Python-only pattern simply selects nothing).
+    Python-only pattern simply selects nothing). No match says where it
+    looked (`lib.findMissText`: "No match in the packet list (6 packets
+    shown), with Match case on"), and closing the bar cancels a search still
+    running (it jumped to its match after the bar closed).
   - _Conversation stepping_ is backend `neighbor_frame`: `tcp.stream`/
     `udp.stream` columns, extracted once into the row store, else the unordered
     Source/Destination pair. It reads cells in chunks along the view and
@@ -3485,7 +3570,9 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
   - _Frame links_: after a detail loads, the webview asks `field_types` (exact
     catalogue lookups) for the tree's field names once, and `FT_FRAMENUM`
     fields become links. The back/forward history covers jumps (links, go to,
-    find, marks, conversation, first/last), not arrow keys. The same lookup
+    find, marks, conversation, first/last), not arrow keys. A jump to a
+    packet without a row says why (`lib.gotoMiss`): hidden by the filter
+    (with _Clear filter and go_), past the last packet, or not read yet. The same lookup
     gives `state.related` (`lib.relatedFrames`: frame → kind by field name,
     `relatedKind`; a specific kind beats "related"): `list.js` draws a
     Codicon `span.related-mark` (absolutely positioned, after the cells, so

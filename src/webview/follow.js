@@ -43,6 +43,8 @@
     /** The highlighted matches, in order, and the current one. @type {HTMLElement[]} */
     matches: [],
     current: -1,
+    /** Each direction's name ("a → b"), when tshark names the ends. @type {[string, string] | null} */
+    ends: null,
   };
 
   const app = /** @type {HTMLElement} */ (document.getElementById("app"));
@@ -297,6 +299,7 @@
     const end = (/** @type {unknown} */ n) => (typeof n === "string" && n !== ":0" ? n : "");
     const [a, b] = [end(r.nodes?.[0]), end(r.nodes?.[1])];
     const ends = !!(a || b);
+    state.ends = ends ? [`${a || "?"} → ${b || "?"}`, `${b || "?"} → ${a || "?"}`] : null;
     const sub = typeof r.substream === "number" ? `, sub-stream ${r.substream}` : "";
     title.textContent = `${state.label} stream ${r.stream}${sub}`;
     streamInput.value = String(r.stream);
@@ -347,10 +350,11 @@
   }
 
   /**
-   * Text for the current direction/format, split into segments.
-   * @param {number} budget maximum characters
+   * Text for a direction (the one shown by default) in the current format,
+   * split into segments.
+   * @param {number} budget maximum characters @param {"both" | 0 | 1} [dir]
    */
-  function renderText(budget) {
+  function renderText(budget, dir = state.dir) {
     const r = state.result;
     const format = state.format;
     /** @type {{dir: 0 | 1 | null, text: string}[]} */
@@ -361,7 +365,7 @@
     let used = parts.reduce((n, p) => n + p.text.length, 0);
     let clipped = false;
     for (const seg of r.segments) {
-      if (state.dir !== "both" && seg.dir !== state.dir) {
+      if (dir !== "both" && seg.dir !== dir) {
         continue;
       }
       const bytes = lib.hexToBytes(seg.hex);
@@ -420,21 +424,73 @@
       pre.append(p.text.slice(at));
       frag.append(pre);
     }
+    const r = state.result;
+    const segs = r.segments.length;
+    const dir = state.dir;
+    // What is shown: one direction's segments count apart, and a direction
+    // that sent nothing says so (with the way back) instead of a blank page.
+    const shown =
+      dir === "both" ? segs : r.segments.filter((/** @type {any} */ g) => g.dir === dir).length;
+    /** @type {HTMLElement | null} */
+    let showBoth = null;
+    if (segs && !shown) {
+      showBoth = kit.withIcon(
+        h("button", { type: "button", class: "link", id: "follow-show-both" }, [
+          "Show Entire Conversation",
+        ]),
+        "arrow-swap",
+      );
+      showBoth.addEventListener("click", () => {
+        state.dir = "both";
+        dirSelect.value = "both";
+        renderBody();
+        dirSelect.focus();
+      });
+      frag.append(
+        h("p", { class: "follow-empty" }, [`${directionName(dir)} sent no payload. `, showBoth]),
+      );
+    }
     body.replaceChildren(frag);
     state.matches = matches;
     state.current = -1;
     step(1);
-    const r = state.result;
-    const segs = r.segments.length;
-    status.textContent = segs
-      ? `${segs} ${segs === 1 ? "segment" : "segments"}${clipped ? ` · showing the first ${RENDER_BUDGET.toLocaleString()} characters (save to get everything)` : ""}`
-      : "No payload in this stream.";
-    saveBtn.toggleAttribute("disabled", !segs);
-    // Nothing to search in a stream without payload: no search box either.
-    if (!segs && findBar.contains(document.activeElement)) {
-      streamInput.focus();
+    const clip = clipped
+      ? ` · showing the first ${RENDER_BUDGET.toLocaleString()} characters (save to get everything)`
+      : "";
+    const noun = segs === 1 ? "segment" : "segments";
+    status.textContent = !segs
+      ? "No payload in this stream."
+      : !shown
+        ? `${directionName(dir)} sent no payload.`
+        : dir === "both"
+          ? `${segs.toLocaleString()} ${noun}${clip}`
+          : `${shown.toLocaleString()} of ${segs.toLocaleString()} ${noun} (one direction)${clip}`;
+    saveBtn.toggleAttribute("disabled", !shown);
+    // Nothing to search in what is shown: no search box either.
+    if (!shown && findBar.contains(document.activeElement)) {
+      (showBoth ?? streamInput).focus();
     }
-    findBar.classList.toggle("hidden", !segs);
+    findBar.classList.toggle("hidden", !shown);
+  }
+
+  /** A direction's name for messages. @param {"both" | 0 | 1} dir */
+  function directionName(dir) {
+    return dir === "both" ? "The conversation" : (state.ends?.[dir] ?? "This direction");
+  }
+
+  /**
+   * "No matches", and how many the other direction holds when one is shown:
+   * the text looked for is often the other side's.
+   */
+  function noMatchText() {
+    if (state.dir === "both" || !state.result) {
+      return "No matches";
+    }
+    const other = renderText(RENDER_BUDGET, state.dir === 0 ? 1 : 0).parts.reduce(
+      (n, p) => n + lib.findRanges(p.text, state.query, MAX_MATCHES).length,
+      0,
+    );
+    return other ? `No matches · ${other.toLocaleString()} in the other direction` : "No matches";
   }
 
   /**
@@ -448,7 +504,7 @@
     findNext.toggleAttribute("disabled", n < 2);
     if (!n) {
       state.current = -1;
-      findCount.textContent = state.query ? "No matches" : "";
+      findCount.textContent = state.query ? noMatchText() : "";
       return;
     }
     state.current = (state.current + delta + n) % n;

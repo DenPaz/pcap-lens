@@ -48,6 +48,11 @@ async function lastOfType(log, type) {
   return msg;
 }
 
+/** Whether the page's focused element matches `selector`. */
+function focusedMatches(page, selector) {
+  return page.evaluate((sel) => !!document.activeElement?.matches(sel), selector);
+}
+
 const maybe = deps && HAVE_TSHARK ? suite : suite.skip;
 
 const TITLES = {
@@ -255,12 +260,22 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     const { page, log } = await openStats("conversations");
     await waitRows(page, 1);
     assert.equal(await page.textContent(".panel-title"), "TCP Conversations");
+    // The table takes the focus when it arrives (nothing else had it), so
+    // the arrows work at once.
+    assert.ok(await focusedMatches(page, "table.stats"), "the table has the focus");
     assert.deepEqual((await rows(page))[0].slice(0, 3), [
       "192.168.1.10:50000",
       "93.184.216.34:80",
       "11",
     ]);
 
+    await page.selectOption("select[aria-label='Address type']", "udp");
+    await waitRows(page, 4);
+    // A control the user chose keeps the focus when the new rows come.
+    await page.focus("select[aria-label='Address type']");
+    await page.selectOption("select[aria-label='Address type']", "tcp");
+    await waitRows(page, 1);
+    assert.ok(await focusedMatches(page, "select[aria-label='Address type']"));
     await page.selectOption("select[aria-label='Address type']", "udp");
     await waitRows(page, 4);
     // Each row's activity over time, named by its busiest interval (after the rows).
@@ -343,7 +358,17 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     );
     await page.fill("#stats-search", "no-such-host");
     await page.waitForSelector("tr.no-match");
-    assert.equal(await page.textContent("tr.no-match"), "No row holds “no-such-host”.");
+    assert.equal(
+      await page.textContent("tr.no-match"),
+      "No row holds “no-such-host”. Clear Filter",
+    );
+    // The way back: Clear Filter shows every row and leaves the focus on the table.
+    await page.click("#stats-search-clear");
+    await waitRows(page, 4);
+    assert.equal(await page.inputValue("#stats-search"), "");
+    assert.ok(await focusedMatches(page, "table.stats"), "the table has the focus");
+    await page.fill("#stats-search", "no-such-host");
+    await page.waitForSelector("tr.no-match");
     await page.press("#stats-search", "Escape");
     await waitRows(page, 4);
     assert.equal(await page.inputValue("#stats-search"), "");
@@ -585,6 +610,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
   test("IO graph: line chart with crosshair tooltip, keyboard and metric switch", async () => {
     const { page } = await openStats("io");
     await page.waitForSelector(".chart svg .series-line");
+    assert.ok(await focusedMatches(page, ".chart"), "the chart has the focus: arrows walk it");
     assert.ok((await page.getAttribute(".chart svg .series-line", "d")).startsWith("M"));
     assert.ok((await page.$$eval(".chart .axis text", (t) => t.length)) >= 4);
     const box = await page.locator(".chart svg").boundingBox();
@@ -906,6 +932,15 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
 
     await page.selectOption("select[aria-label='Direction']", "1");
     assert.equal(await page.locator("pre.segment.dir0").count(), 0);
+    // The status counts what is shown, and a search says when the text is the other side's.
+    assert.match(await page.textContent(".status"), /^\d+ of \d+ segments \(one direction\)$/);
+    await page.fill("#follow-find", "GET /index.html");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#follow-find-count").textContent ===
+        "No matches · 1 in the other direction",
+    );
+    await page.fill("#follow-find", "HTTP/1.1");
     await page.selectOption("select[aria-label='Show data as']", "hex");
     assert.ok(
       (await page.textContent("pre.segment")).startsWith("00000000  48 54 54 50 2f 31 2e 31"),
@@ -950,6 +985,33 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
         expr: "tcp.stream eq 0",
       },
     );
+
+    // A direction that sent nothing says so, with the way back to both.
+    const whole = await client.request(
+      "follow_stream",
+      { proto: "tcp", frame: 14 },
+      { timeoutMs: 0 },
+    );
+    await post({
+      type: "result",
+      label: "TCP",
+      result: {
+        ...whole,
+        segments: whole.segments.filter((g) => g.dir === 0),
+        bytes: [whole.bytes[0], 0],
+      },
+    });
+    await page.waitForSelector("#follow-show-both");
+    assert.equal(
+      await page.textContent(".status"),
+      "93.184.216.34:80 → 192.168.1.10:50000 sent no payload.",
+    );
+    assert.equal(await page.isVisible("#follow-find"), false);
+    assert.ok(await page.isDisabled("button:has-text('Save as…')"));
+    await page.click("#follow-show-both");
+    await page.waitForSelector("pre.segment.dir0");
+    assert.equal(await page.inputValue("select[aria-label='Direction']"), "both");
+    assert.ok(await focusedMatches(page, "select[aria-label='Direction']"));
 
     // There is only one TCP stream in the capture: the next one is empty.
     await page.click("button[title='Next stream']");
@@ -1174,6 +1236,21 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       "focus follows the moved rule",
     );
     await page.click("table.rules tbody tr[data-id] >> nth=3 >> button[aria-label='Remove rule']");
+    // The focus stays in the list (the rule above's Remove: it was the last
+    // rule), and a screen reader hears which rule went.
+    assert.ok(
+      await page.evaluate(
+        () =>
+          document.activeElement ===
+          document
+            .querySelectorAll("table.rules tbody tr[data-id]")[2]
+            ?.querySelector("button[aria-label='Remove rule']"),
+      ),
+      "the focus went to the rule above's Remove",
+    );
+    await page.waitForFunction(
+      () => document.querySelector("#panel-announce")?.textContent === "Removed rule ARP.",
+    );
     await page.uncheck("table.rules tbody tr[data-id] >> nth=0 >> input[type=checkbox]");
     assert.deepEqual(await rowsOf(), [
       { on: false, name: "DNS", filter: "dns", sample: "rgb(200, 226, 255)" },
@@ -1243,6 +1320,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       await page.setContent(renderPanelHtml(origin, "objects.js"), { waitUntil: "load" });
       pages.push(problems);
       await waitRows(page, 7);
+      assert.ok(await focusedMatches(page, "table.stats"), "the list has the focus");
       const all = await rows(page);
       assert.deepEqual(all[0], ["6", "HTTP", "example.com", "image/png", "776 B", "logo.png"]);
       assert.deepEqual(
@@ -1295,6 +1373,35 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       await pickMenu(page, "Copy", "File Name");
       await expectLast(log, { type: "copy", text: "logo.png" });
 
+      // A filter that hides the selected object drops the selection: Save and
+      // Go to Packet acted on a row no longer shown.
+      await page.fill("#objects-text", "dup");
+      await waitRows(page, 2);
+      assert.ok(await page.isDisabled("#objects-save"), "logo.png is hidden");
+      assert.ok(await page.isDisabled("#objects-goto"));
+      assert.equal(await page.$$eval("tbody tr.selected", (trs) => trs.length), 0);
+      // A filter that hides every object says so and offers the way back.
+      await page.selectOption("#objects-protocol", "tftp");
+      await page.waitForSelector("tr.no-match");
+      assert.equal(
+        await page.textContent("tr.no-match"),
+        "No TFTP object holds “dup”. Clear Filter",
+      );
+      assert.ok(await page.isDisabled("#objects-save-all"));
+      await page.click("#objects-clear");
+      await waitRows(page, 7);
+      assert.equal(await page.inputValue("#objects-text"), "");
+      assert.equal(await page.inputValue("#objects-protocol"), "");
+      assert.ok(await focusedMatches(page, "table.stats"), "the list has the focus");
+      // Ctrl+F goes to the text filter; Escape there clears it.
+      await page.keyboard.press("Control+f");
+      assert.ok(await focusedMatches(page, "#objects-text"));
+      await page.keyboard.type("report");
+      await waitRows(page, 2);
+      await page.keyboard.press("Escape");
+      await waitRows(page, 7);
+      assert.equal(await page.inputValue("#objects-text"), "");
+
       await page.click("button:has-text('Refresh')");
       await page.waitForFunction(() =>
         /^7 objects/.test(document.querySelector(".status")?.textContent ?? ""),
@@ -1333,6 +1440,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       }
     });
     await page.waitForFunction(() => document.querySelectorAll(".flow-row").length === 26);
+    assert.ok(await focusedMatches(page, ".flow-scroll"), "the graph's list has the focus");
     const nodes = await page.$$eval(".flow-node", (els) => els.map((e) => e.textContent));
     assert.deepEqual(nodes.slice(0, 3), ["02:00:00:00:00:01", "Broadcast", "192.168.1.10"]);
     assert.equal(nodes.length, 8);
@@ -1382,8 +1490,94 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     await client.request("set_filter", { expr: "" });
   });
 
+  test("flow graph: the keys move through every row, also rows not read yet", async () => {
+    // A stand-in with more rows than one page (200), answering a moment
+    // later, as the backend does: keys can reach rows whose page hasn't come.
+    const total = 450;
+    const { page, log } = await openGraphPanel("flowgraph.js", async (msg, reply) => {
+      if (msg.type === "ready") {
+        await reply({ type: "init", title: "Flow Graph · long.pcapng", filter: "" });
+      } else if (msg.type === "query") {
+        const rows = [];
+        for (let i = msg.offset; i < Math.min(total, msg.offset + msg.limit); i++) {
+          rows.push({
+            number: i + 1,
+            time: String(i / 1000),
+            from: i % 2,
+            to: (i + 1) % 2,
+            protocol: "UDP",
+            info: `datagram ${i + 1}`,
+          });
+        }
+        setTimeout(() => {
+          reply({
+            type: "page",
+            id: msg.id,
+            offset: msg.offset,
+            page: { total, nodes: ["10.0.0.1", "10.0.0.2"], more: 0, rows },
+          });
+        }, 40);
+      }
+    });
+    await page.waitForSelector(".flow-row");
+    assert.ok(await focusedMatches(page, ".flow-scroll"));
+    // Only the rows on screen are drawn: the graph scrolls inside the panel
+    // (it grew to every row's height, and drew them all).
+    const drawn = await page.$$eval(".flow-row", (gs) => gs.length);
+    assert.ok(drawn < 100, `${drawn} rows drawn`);
+    assert.equal(await page.isVisible(".panel-title"), true);
+    const selected = () =>
+      page.$eval(".flow-scroll", (el) => el.getAttribute("aria-activedescendant"));
+    const selectedIs = (frame) =>
+      page.waitForFunction(
+        (id) => document.querySelector(".flow-scroll").getAttribute("aria-activedescendant") === id,
+        `flow-row-${frame}`,
+      );
+
+    // Scrolled half-way down with nothing selected, ↓ starts at the first
+    // row on screen (it went back to packet 1).
+    await page.$eval(".flow-scroll", (el) => (el.scrollTop = 250 * 26));
+    await page.waitForSelector("#flow-row-260");
+    const first = await page.$eval(".flow-row", (g) => Number(g.dataset.frame));
+    assert.ok(first > 200, String(first));
+    await page.keyboard.press("ArrowDown");
+    await selectedIs(first);
+
+    // End reaches the last packet, whose page wasn't read: it is selected
+    // when it comes, and the view shows it. Enter pressed before it came
+    // goes there when it does (it did nothing).
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await selectedIs(total);
+    await expectLast(log, { type: "goto", frame: total });
+    assert.equal(
+      await page.$eval(`#flow-row-${total}`, (g) => g.getAttribute("aria-posinset")),
+      String(total),
+    );
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await selected(), `flow-row-${total}`, "End stays on the last packet");
+    await page.keyboard.press("Home");
+    await selectedIs(1);
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await selected(), "flow-row-1");
+    // Page Down moves a screenful; repeated, it crosses into the next page.
+    await page.keyboard.press("PageDown");
+    await page.waitForFunction(
+      () => Number(document.querySelector(".flow-row.selected")?.dataset.frame) > 5,
+    );
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press("PageDown");
+    }
+    await page.waitForFunction(
+      () => Number(document.querySelector(".flow-row.selected")?.dataset.frame) > 200,
+    );
+    await page.keyboard.press("Enter");
+    const frame = await page.$eval(".flow-row.selected", (g) => Number(g.dataset.frame));
+    await expectLast(log, { type: "goto", frame });
+  });
+
   test("TCP stream graph: the four graphs, direction, stepping, go to packet", async () => {
-    const { page, log } = await openGraphPanel("tcpgraph.js", async (msg, reply) => {
+    const { page, log, post } = await openGraphPanel("tcpgraph.js", async (msg, reply) => {
       // A stand-in for TcpGraphPanel (src/panels/tcpGraphPanel.ts).
       if (msg.type === "ready") {
         await reply({ type: "init", frame: 14, ai: true });
@@ -1406,6 +1600,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       "Stevens: one segment per data packet",
     );
     assert.match(await page.textContent(".status"), /data segments/);
+    assert.ok(await focusedMatches(page, ".chart"), "the chart has the focus");
     await page.screenshot({
       path: process.env.PCAP_SCREENSHOTS
         ? `${process.env.PCAP_SCREENSHOTS}/tcp-stevens.png`
@@ -1442,20 +1637,57 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     await page.click("#tcp-ask");
     await expectLast(log, { type: "askCopilot", stream: 0 });
 
+    // A direction that sent only acknowledgements says so instead of empty axes.
+    const whole = await client.request("tcp_graph", { stream: 0 }, { timeoutMs: 0 });
+    const acksOnly = whole.points.map((p) =>
+      p[2] === 0 ? [...p.slice(0, 4), 0, ...p.slice(5)] : p,
+    );
+    await post({
+      type: "stream",
+      id: log.findLast((m) => m.type === "query").id,
+      result: { ...whole, points: acksOnly },
+    });
+    await page.waitForFunction(() =>
+      /^TCP stream 0: 93\.184/.test(document.querySelector(".panel-title").textContent),
+    );
+    await page.click("#tcp-direction");
+    assert.match(
+      await page.textContent(".status"),
+      /^192\.168\.1\.10:50000 sent no data in this stream \(\d+ packets, acknowledgements only\)\. Switch Direction shows what 93\.184\.216\.34:80 sent\.$/,
+    );
+    assert.equal(await page.isVisible(".chart"), false);
+    assert.ok(await focusedMatches(page, "#tcp-direction"));
+    await page.click("#tcp-direction");
+    assert.equal(await page.isVisible(".chart"), true);
+
     await page.click("button[title='Next stream']");
     await page.waitForFunction(() =>
       /^TCP stream 1/.test(document.querySelector(".panel-title").textContent),
     );
-    assert.match(await page.textContent(".status"), /No packets in this stream/);
+    // Past the last stream: it says so, and Next stops there (the focus on Previous).
+    assert.equal(
+      await page.textContent(".status"),
+      "There is no TCP stream 1: stream 0 is the capture's last.",
+    );
+    assert.ok(await page.isDisabled("button[title='Next stream']"));
+    assert.ok(await focusedMatches(page, "button[title='Previous stream']"));
     // No ends to name, no empty axes, nothing to ask about.
     assert.equal(await page.textContent(".panel-title"), "TCP stream 1");
     assert.equal(await page.isVisible(".chart"), false);
     assert.equal(await page.isDisabled("#tcp-ask"), true);
+    // A stream number can be typed.
+    assert.equal(await page.inputValue("#tcp-stream"), "1");
+    await page.fill("#tcp-stream", "0");
+    await page.press("#tcp-stream", "Enter");
+    await page.waitForFunction(() =>
+      /^TCP stream 0: /.test(document.querySelector(".panel-title").textContent),
+    );
+    assert.equal(await page.isVisible(".chart"), true);
   });
 
   test("compare packets: fields side by side, differences marked, only differences, swap", async () => {
     let frames = [4, 6];
-    const { page, log } = await openGraphPanel("compare.js", async (msg, reply) => {
+    const { page, log, post } = await openGraphPanel("compare.js", async (msg, reply) => {
       // A stand-in for ComparePanel (src/panels/comparePanel.ts).
       if (msg.type === "swap") {
         frames = [frames[1], frames[0]];
@@ -1502,15 +1734,117 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       ),
       "Differs",
     );
+    // The table has the focus, and F7 / Shift+F7 step through the fields
+    // that differ (not their parents), wrapping around, as the diff editor.
+    assert.ok(await focusedMatches(page, "table.compare"), "the table has the focus");
+    const current = () =>
+      page.$$eval("table.compare tr.cmp-current", (trs) =>
+        trs.map((tr) => [
+          tr.getAttribute("aria-current"),
+          tr.children[1].textContent,
+          tr.children[2].textContent,
+        ]),
+      );
+    const position = () => page.textContent("#cmp-position");
+    const announced = (pattern) =>
+      page.waitForFunction(
+        (source) => new RegExp(source).test(document.querySelector("#panel-announce")?.textContent),
+        pattern.source,
+      );
+    assert.deepEqual(await current(), [], "nothing is stepped to yet");
+    const total = shown.filter(([cls]) => /cmp-(changed|a|b)/.test(cls)).length;
+    assert.ok(total > 1);
+    await page.keyboard.press("F7");
+    await announced(/^Difference 1 of \d+: Differs, /);
+    const first = await current();
+    assert.equal(first.length, 1);
+    assert.equal(first[0][0], "true");
+    assert.equal(await position(), `1 of ${total}`);
+    await page.keyboard.press("Shift+F7");
+    await page.waitForFunction(
+      (n) =>
+        /^(\d+) of /.exec(document.querySelector("#cmp-position").textContent)?.[1] === String(n),
+      total,
+    );
+    await page.click("#cmp-next");
+    assert.deepEqual(await current(), first, "Next from the last wraps to the first");
+    await page.click("#cmp-next");
+    assert.equal(await position(), `2 of ${total}`);
+    const second = await current();
+    // Showing every field keeps the difference stepped to.
     await page.click("#cmp-only");
     shown = await cells();
     assert.ok(shown.some(([cls, a]) => cls === "cmp-same" && /^Type: IPv4/.test(a)));
+    assert.deepEqual(await current(), second);
+    await page.click("#cmp-only");
     await page.click("#cmp-swap");
     await page.waitForFunction(() =>
       /^Compare Packets 6 and 4$/.test(document.querySelector(".panel-title").textContent),
     );
+    assert.deepEqual(await current(), [], "a new pair starts over");
+    assert.equal(await position(), "");
     await page.click("#cmp-goto-a");
     await expectLast(log, { type: "goto", frame: 6 });
+
+    // A packet compared with itself: nothing differs, so Only differences
+    // lists nothing; the page says why, with Show All Fields.
+    frames = [4, 4];
+    await page.click("#cmp-swap");
+    await page.waitForFunction(() =>
+      /^Compare Packets 4 and 4$/.test(document.querySelector(".panel-title").textContent),
+    );
+    assert.equal(await page.textContent(".status"), "The two packets' details are the same.");
+    assert.equal(await page.isVisible("table.compare"), false);
+    assert.equal(await page.isVisible("p.cmp-same"), true);
+    assert.equal(await page.isDisabled("#cmp-next"), true);
+    assert.equal(await page.isDisabled("#cmp-prev"), true);
+    await page.click("#cmp-show-all");
+    assert.equal(await page.isChecked("#cmp-only"), false);
+    assert.equal(await page.isVisible("p.cmp-same"), false);
+    assert.ok((await cells()).length > 0);
+    assert.ok(await focusedMatches(page, "table.compare"), "Show All Fields focuses the table");
+
+    // A pair that can't be read: the previous pair's table goes with it.
+    await post({ type: "loading", frames: [4, 99] });
+    await post({ type: "error", message: "There is no packet 99." });
+    await page.waitForSelector(".notice:not(.hidden)");
+    assert.equal(await page.textContent(".panel-title"), "Compare Packets 4 and 99");
+    assert.equal(await page.isVisible("table.compare"), false);
+    assert.equal(await page.isVisible("#cmp-goto-a"), false);
+    assert.equal(await page.isDisabled("#cmp-next"), true);
+  });
+
+  test("compare packets: the stepper stays on the rows drawn", async () => {
+    // 6,000 fields that differ: only the first 5,000 rows are drawn, and a
+    // step past them announced a difference it couldn't mark or show.
+    const tree = (value) => [
+      {
+        name: "p",
+        label: "Proto",
+        children: Array.from({ length: 6000 }, (_, i) => ({
+          name: `p.f${i}`,
+          label: `Field ${i}: ${value}`,
+        })),
+      },
+    ];
+    const { page } = await openGraphPanel("compare.js", async (msg, reply) => {
+      if (msg.type === "ready") {
+        await reply({
+          type: "show",
+          a: { number: 1, tree: tree("a") },
+          b: { number: 2, tree: tree("b") },
+        });
+      }
+    });
+    await page.waitForSelector("table.compare tbody tr");
+    assert.match(await page.textContent(".cmp-more"), /^1,001 more rows not shown\.$/);
+    await page.keyboard.press("Shift+F7");
+    await page.waitForSelector("tr.cmp-current");
+    assert.equal(await page.textContent("#cmp-position"), "4,999 of 4,999");
+    assert.equal(
+      await page.$eval("tr.cmp-current", (tr) => tr.children[1].textContent),
+      "Field 4998: a",
+    );
   });
 
   test("VoIP calls: calls, call flow, streams, analysis, audio, filters", async () => {
@@ -1581,6 +1915,10 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       );
       assert.equal(await page.textContent(".panel-title"), "VoIP Calls · voip.pcap");
       assert.match(await page.textContent(".status"), /^2 calls, 2 streams$/);
+      assert.ok(
+        await focusedMatches(page, "#voip-calls tr[aria-selected='true']"),
+        "the selected call has the focus",
+      );
       const [call, busy] = await cells("#voip-calls");
       assert.deepEqual(call.slice(1, 5), ["SIP", "alice@10.0.0.1", "bob@10.0.0.2", "Completed"]);
       assert.equal(call[6], "0:01", "answered for about a second");
@@ -2187,7 +2525,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
   test("statistics busy bar: shown while tshark runs, filled as it reports, gone with the result", async () => {
     /** @type {(msg: any) => Promise<void>} */
     let answer = async () => undefined;
-    const { page } = await openGraphPanel("stats.js", async (msg, reply) => {
+    const { page, log } = await openGraphPanel("stats.js", async (msg, reply) => {
       if (msg.type === "ready") {
         await reply({ type: "init", kind: "expert", title: "Expert Information", filter: "" });
       } else if (msg.type === "query") {
@@ -2196,6 +2534,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     });
     await page.waitForSelector(".panel-busy.indeterminate:not(.hidden)");
     assert.equal(await page.textContent(".status"), "Running tshark…");
+    assert.ok(await page.isVisible("#stats-stop"), "Stop is offered while tshark runs");
     assert.equal(await page.getAttribute(".panel-busy", "aria-valuenow"), null);
     await answer({ type: "progress", fraction: 0.42 });
     await page.waitForSelector(".panel-busy:not(.indeterminate)[aria-valuenow='42']");
@@ -2216,6 +2555,29 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       },
     });
     await page.waitForSelector(".panel-busy.hidden", { state: "attached" });
+    assert.ok(await page.isHidden("#stats-stop"), "no Stop once the result is in");
+
+    // Stop: the run is cancelled, the status says so and the table stays.
+    await page.click(".toolbar button:has-text('Refresh')");
+    await page.waitForSelector("#stats-stop:not(.hidden)");
+    const running = await lastOfType(log, "query");
+    await page.focus("#stats-stop");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await lastMessage(log, (m) => m.type === "cancel"), {
+      type: "cancel",
+      id: running.id,
+    });
+    await answer({ type: "error", message: "Request cancelled", cancelled: true });
+    await page.waitForSelector("#stats-stop.hidden", { state: "attached" });
+    assert.equal(
+      await page.textContent(".status"),
+      "Stopped. The table below is from the run before.",
+    );
+    assert.equal(await page.$$eval("table.stats tbody tr", (trs) => trs.length), 1);
+    assert.ok(
+      await focusedMatches(page, "table.stats"),
+      "the focus left the hidden Stop button for the table",
+    );
     // The leftmost button is the primary one, as in every other table.
     assert.deepEqual(
       (
@@ -2223,6 +2585,31 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       ).slice(0, 3),
       ["Apply as Filter", "Prepare as Filter", "Go to Packet"],
     );
+  });
+
+  test("VoIP calls: Stop while the calls are read", async () => {
+    const { page, log, post } = await openGraphPanel("voip.js", async (msg, reply) => {
+      // A stand-in for VoipPanel that never answers "list" by itself.
+      if (msg.type === "ready") {
+        await reply({ type: "init", title: "VoIP Calls · big.pcap" });
+      }
+    });
+    await page.waitForSelector("#voip-stop:not(.hidden)");
+    assert.equal(await page.textContent(".status"), "Reading calls and media streams…");
+    await page.focus("#voip-stop");
+    await page.keyboard.press("Enter");
+    await lastOfType(log, "stopList");
+    // (VoipPanel cancels the request; its error comes back cancelled.)
+    await post({ type: "error", message: "Request cancelled", cancelled: true });
+    await page.waitForSelector("#voip-stop.hidden", { state: "attached" });
+    assert.equal(await page.textContent(".status"), "Stopped.");
+    assert.ok(await focusedMatches(page, "#voip-refresh"), "the focus went to Refresh");
+    // Refresh reads them again, and the answer hides Stop.
+    await page.click("#voip-refresh");
+    await page.waitForSelector("#voip-stop:not(.hidden)");
+    await post({ type: "calls", calls: [], streams: [], registrations: [], heuristic: false });
+    await page.waitForSelector("#voip-stop.hidden", { state: "attached" });
+    assert.match(await page.textContent(".status"), /^0 calls, 0 streams$/);
   });
 
   test("a long table draws only the rows on screen: scrolling, selecting, sorting, copying", async () => {
@@ -2645,6 +3032,36 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     assert.equal(saves[1].ext, "c");
     assert.match(saves[1].text, /^static const unsigned char/);
     assert.match(log.find((m) => m.type === "copy")?.text ?? "", /0x57, 0x6f/);
+    // The status names the range, and the boxes show the range applied: an end
+    // past the last byte stops at it, a start past the end moves the end along.
+    assert.equal(
+      await page.textContent(".status"),
+      "5 of 13 bytes, from 7 to 11 (decoded from 20)",
+    );
+    await page.fill("#bytes-end", "500");
+    await page.press("#bytes-end", "Enter");
+    assert.equal(await page.inputValue("#bytes-end"), "12");
+    assert.equal(
+      await page.textContent(".status"),
+      "6 of 13 bytes, from 7 to 12 (decoded from 20)",
+    );
+    await page.fill("#bytes-end", "9");
+    await page.press("#bytes-end", "Enter");
+    await page.fill("#bytes-start", "11");
+    await page.press("#bytes-start", "Enter");
+    assert.deepEqual(
+      [await page.inputValue("#bytes-start"), await page.inputValue("#bytes-end")],
+      ["11", "11"],
+    );
+    // Show All Bytes is the way back (the focus then on Start).
+    await page.click("#bytes-show-all");
+    assert.equal(await page.textContent(".status"), "13 of 13 bytes (decoded from 20)");
+    assert.deepEqual(
+      [await page.inputValue("#bytes-start"), await page.inputValue("#bytes-end")],
+      ["0", "12"],
+    );
+    assert.equal(await page.isVisible("#bytes-show-all"), false);
+    assert.ok(await focusedMatches(page, "#bytes-start"));
 
     // A gzip body, decompressed in the panel; a field that isn't compressed says so.
     field = {
@@ -2721,6 +3138,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     );
     assert.ok(top.length >= 4 && top.every(([, open]) => open === "true"), String(top));
     assert.equal(await page.getAttribute(".packet-node.selected", "tabindex"), "0");
+    assert.ok(await focusedMatches(page, ".packet-node.selected"), "the tree has the focus");
     // Pick the DNS query name: its bytes are highlighted, filters are offered.
     await page.click("button[aria-label='Expand all']");
     await page.click(".packet-node:text-is('Name: example.com')");
@@ -2809,6 +3227,8 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       const log = [];
       /** What a Load Setup… answers (set by the test). */
       let setupToLoad = null;
+      /** The last targets answer (posted again to redraw the list). */
+      let lastTargets = null;
       // A stand-in for ReplayPanel (src/panels/replayPanel.ts).
       await page.exposeFunction("__toHost", async (raw) => {
         const msg = JSON.parse(raw);
@@ -2837,7 +3257,10 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
         } else if (msg.type === "targets") {
           const params = { filter: filter(msg.scope), capture: msg.capture, files: msg.files };
           replay.request("replay_targets", params, { timeoutMs: 0 }).then(
-            (res) => post({ type: "targets", ...res }),
+            (res) => {
+              lastTargets = res;
+              return post({ type: "targets", ...res });
+            },
             (err) => post({ type: "error", where: "targets", message: err.message }),
           );
         } else if (msg.type === "start") {
@@ -3069,6 +3492,9 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       // The open capture can play later too: it moves like the others.
       assert.ok(await page.isDisabled('button[aria-label="Play replay.pcap earlier"]'));
       await page.click('button[aria-label="Play replay.pcap later"]');
+      // Moved to the end, its "later" button is disabled: the focus went to
+      // its "earlier" one, not to the page.
+      assert.ok(await focusedMatches(page, 'button[aria-label="Play replay.pcap earlier"]'));
       assert.deepEqual(
         (await captureRows()).map((r) => r[0]),
         ["later.pcap", "replay.pcap (open in the viewer)"],
@@ -3175,7 +3601,16 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       assert.equal(await moreOpen(), true, "a setup with other captures opens the section");
       // (Back to the open capture alone, its destinations as before.)
       await page.click(`.replay-capture-list button[aria-label="Remove gone.pcap"]`);
-      await page.click(`.replay-capture-list button[aria-label="Remove later.pcap"]`);
+      // The focus goes to another capture's Remove, then to Add Captures….
+      assert.ok(await focusedMatches(page, 'button[aria-label="Remove later.pcap"]'));
+      // An answer that redraws the list (the setup's targets, late on a slow
+      // machine: macOS CI) leaves the focus where it was.
+      await page.$eval(".replay-capture-list", (t) => t.setAttribute("data-old", ""));
+      await post({ type: "targets", ...lastTargets });
+      await page.waitForFunction(() => !document.querySelector(".replay-capture-list[data-old]"));
+      assert.ok(await focusedMatches(page, 'button[aria-label="Remove later.pcap"]'));
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.activeElement?.id === "replay-add-captures");
       assert.equal(await page.textContent("#replay-more-count"), "");
       // A setup of the open capture alone leaves the section as it is.
       await page.click("#replay-more > summary");

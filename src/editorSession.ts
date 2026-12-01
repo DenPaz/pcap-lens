@@ -270,6 +270,15 @@ export class PcapEditorSession {
     return this.info;
   }
 
+  /**
+   * The capture's last packet number, when it is known: not while it is
+   * still read (indexed, captured or followed), when `openInfo` holds only
+   * the packets of the first batch.
+   */
+  get lastFrame(): number | undefined {
+    return this.info && !this.indexing ? this.info.frames : undefined;
+  }
+
   /** The capture shows in the basic view (Python or tshark is missing). */
   get basicView(): boolean {
     return this.basic !== undefined;

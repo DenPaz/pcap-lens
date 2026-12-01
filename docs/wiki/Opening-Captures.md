@@ -13,7 +13,7 @@ which editor VS Code offers.
   `*.[0-9]`, which are often something else.
 - **Anything else tshark reads**: **PCAP: Open File in PCAP Lens…** (also in
   the Explorer's context menu) checks the file with tshark and opens it,
-  whatever its name.
+  whatever its name. Its list of workspace files puts capture files first.
 - **BER records** (a file of ASN.1 values back to back, such as call detail
   records): **PCAP: Open BER Records as Packets…** turns each record into a
   packet decoded by the dissector you pick.

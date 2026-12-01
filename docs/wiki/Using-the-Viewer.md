@@ -16,6 +16,14 @@ and searchable, with its keyboard shortcut; recently used ones come first.
 Right-click a packet, a field, a byte or a column header for the commands
 that apply to it. `Shift+F10` opens the same menus from the keyboard.
 
+The status bar shows the packet counts and the selection ("Selected packet:
+16", or "Selected: 4 packets (showing 5)"), the selected field, the expert
+summary, the Lua scripts, name resolution and the time format (click those
+three to change them). On a narrow editor it keeps the packet counts and
+shrinks the other items to their icons; hover one for its text. The
+selected packet and field keep a visible border while you work in another
+pane.
+
 ## Packet list
 
 - **Columns**: click a header to sort (the backend sorts every packet, not
@@ -26,7 +34,7 @@ that apply to it. `Shift+F10` opens the same menus from the keyboard.
   Column_, or use **PCAP: Manage Custom Columns**.
 - **Time**: **PCAP: Time Display Format…** (also the status bar) switches
   between seconds since the start, since the previous packet, absolute times
-  and more; **PCAP: Set/Unset Time Reference** (`Ctrl+T`) measures from a
+  and more (the picker opens on the current one, so `Enter` keeps it); **PCAP: Set/Unset Time Reference** (`Ctrl+T`) measures from a
   packet.
 - **Density**: compact, normal or comfortable rows (`pcapViewer.listDensity`).
 - **Overview strip**: beside the scroll bar, a strip shows each part of the
@@ -60,11 +68,16 @@ Wireshark colors are drawn as a tint or a stripe
   bits a row, every field to the bit, like Wireshark's.
 - **Show Packet Bytes** (field menu): a field's bytes decoded (Base64,
   gzip/deflate, hex, percent-encoding, quoted-printable, ROT13) and shown as
-  text, a hex dump, a C or Rust array, YAML or an image.
+  text, a hex dump, a C or Rust array, YAML or an image. _Start_ and _End_
+  pick a range of bytes (the boxes show the range actually used, and the
+  status names it, "5 of 13 bytes, from 7 to 11"); _Show All Bytes_ brings
+  the whole field back. Save as… writes the text shown, Save Raw… the
+  bytes.
 - **Show Packet in New Window** and **Show File Format** (the pcap/pcapng
   blocks of the file itself).
 - **Compare Packets…**: two packets' trees side by side, differences
-  marked.
+  marked; _Only differences_ hides the rest. **F7** and **Shift+F7** (or the
+  arrow buttons) step through the fields that differ.
 - The status bar shows the selected field ("Time to Live (ip.ttl), 1 byte")
   and the expert summary (errors, warnings, notes); click the summary for
   Expert Information.
@@ -84,9 +97,22 @@ Wireshark colors are drawn as a tint or a stripe
   every packet in the view. The row menu then acts on the selection: copy
   rows, mark, export selected packets, ask Copilot about them.
 
-## Keyboard shortcuts
+## Keyboard and screen readers
 
-`Cmd` for `Ctrl` on macOS; `?` in the viewer lists them all.
+Everything works from the keyboard. `?` in the viewer lists every key (`Cmd`
+for `Ctrl` on macOS). The packet list is a grid and the details a tree:
+arrows, `Home`/`End` and the page keys move, `Enter` follows a link. The
+splitters move with the arrow keys. Panels open with their table, list or
+chart focused, so the arrows work at once; in a statistics table `Enter`
+goes to the row's packet (or applies its filter) and a column header sorts
+with `Enter`.
+
+Screen readers hear what an action did: how many packets a filter shows
+("6 of 26 packets match the filter."), "Copied" after a copy, and what a
+removed row was. Buttons that send the focus away (Clear Filter, Show All
+Bytes…) leave it on the list or box they act on.
+
+## Keyboard shortcuts
 
 | Key                               | Action                                 |
 | --------------------------------- | -------------------------------------- |
@@ -101,3 +127,4 @@ Wireshark colors are drawn as a tint or a stripe
 | `Shift+Right`                     | Details: expand the field's subtree    |
 | `Ctrl+A`, `Shift`/`Ctrl`+click    | Select all, select a range or more     |
 | `Shift+F10`                       | Context menu                           |
+| `?`                               | List every key                         |

@@ -7,8 +7,9 @@ The filter bar takes Wireshark's display filter syntax:
 `ip.addr == 10.0.0.0/8 && !arp`.
 
 - **Checked as you type**: the bar turns red when tshark refuses the filter
-  and underlines the part it refused; fields, operators and values are
-  colored.
+  and underlines the part it refused, and the line under the bar gives
+  tshark's reason (it waits while suggestions are open, since a half-typed
+  field is usually wrong). Fields, operators and values are colored.
 - **Autocomplete** from tshark's own field list (your Lua dissectors' fields
   too), with each field's type and description. `Tab` takes the first
   suggestion, `Ctrl+Space` lists operators; `Enter` always applies.
@@ -40,14 +41,22 @@ Filter ›** filters by the packet's Ethernet, IP, TCP or UDP conversation.
 
 ## Find Packet
 
-**PCAP: Find Packet…** (`Ctrl+F`) searches by display filter, text, regular
-expression or hex bytes; text is searched in the packet bytes, the list's
-columns or the details, case-sensitive or not. `F3` and `Shift+F3` go to the
-next and previous match; matches show in the overview strip.
+**PCAP: Find Packet…** (`Ctrl+F`) opens a find bar like VS Code's. It
+searches by display filter, text, regular expression or hex bytes; text is
+searched in the packet bytes, the list's columns or the details,
+case-sensitive or not. `F3` and `Shift+F3` (or the bar's ↑ and ↓) go to the
+next and previous match; matches show in the overview strip. When nothing
+matches, the bar says where it looked ("No match in the packet list (6
+packets shown), with Match case on"). Closing it stops a search still
+running.
 
 ## Moving around
 
 - **Go to Packet** (`Ctrl+G`), first and last (`Ctrl+Home`, `Ctrl+End`).
+  The number may be written `1,234` or `#42`; packets of a capture still
+  being read can be reached as soon as they are shown. When a packet can't
+  be shown it says why: hidden by the filter (with _Clear filter and go_),
+  past the last packet, or not read yet.
 - **Frame links**: fields that name another packet (a response's request,
   a reassembled message's segments) are links; `Alt+Left` and `Alt+Right`
   go back and forward through the jumps. Rows related to the selected

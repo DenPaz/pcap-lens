@@ -7,6 +7,87 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.39.0 — 2026-12-01
+
+### Fixed
+
+- The flow graph drew every packet's row at once and scrolled the whole
+  panel, so on a big capture it was slow and its title and toolbar scrolled
+  away; it now scrolls inside the panel and draws only the rows on screen. [6b617ba]
+
+### Changed
+
+- Pickers open on the current choice, so Enter keeps it (time format,
+  Wireshark profile, protocol preferences, capture helper options); Start
+  Capture takes the highlighted interface on Enter instead of doing nothing;
+  Open File lists capture files first; and messages that send you elsewhere
+  have a button for it (Open File…, Open HTTP Requests, Stop Capture).
+  [831c9a3]
+- Screen readers hear how many packets a filter shows ("6 of 26 packets
+  match the filter."), the empty list's Clear Filter and Previous Filter
+  leave the focus on the packet list instead of the top of the page, and
+  the details tree has a name. [8e4f62a]
+- Panels open with their table, list or chart focused, so the arrow keys
+  work without tabbing through the toolbar first (statistics, Export
+  Objects, flow and TCP graphs, VoIP calls, the packet window), and
+  changing a statistics panel's type keeps the focus on the picker.
+  [0b02403]
+- Statistics and VoIP Calls panels have a Stop button while tshark runs, so
+  a slow report on a big capture can be stopped without closing the panel;
+  what was shown before stays. [46d26cd]
+- Go to Packet accepts "1,234" or "#42", no longer shows an error before
+  anything is typed, takes packets a capture still being read already shows
+  (it stopped at the first thousand), and says when a packet doesn't exist
+  instead of blaming a filter that isn't there; Compare with Packet too.
+  [cdcb0bb] [9ba68e2]
+- Find Packet says where it looked when nothing matches ("No match in the
+  packet list (6 packets shown), with Match case on") instead of "Not
+  found", and closing the find bar stops a search still running, which
+  jumped to its match after the bar was gone. [c68e340]
+- Removing a coloring rule, or moving and removing a capture in Replay to…,
+  keeps the keyboard focus in the list (the next row's button, else the
+  one above) instead of sending it to the top of the panel, and a screen
+  reader hears what was removed. [e27c062] [824d377]
+- Export Objects: a filter that hides the selected object no longer leaves
+  Save and Go to Packet acting on it, Ctrl+F and Esc work in its text box,
+  and a filter that leaves nothing says so with a Clear Filter button (as
+  the statistics panels' row filter now does too). [82317fb]
+- Follow Stream with one direction shown: the status counts that
+  direction's segments, a search that finds nothing says how many matches
+  the other direction holds, and a direction that sent nothing says so with
+  a Show Entire Conversation button instead of a blank page. [02811a3]
+- Show Packet Bytes: the Start and End boxes show the range actually used
+  (an end past the last byte stops there, a start past the end moves the
+  end along), the status says which bytes are shown, and a Show All Bytes
+  button brings back the whole field. [1bd35ac]
+- TCP Stream Graph: a stream number can be typed, Next stops at the
+  capture's last stream instead of stepping into empty ones, and a direction
+  that sent only acknowledgements says so instead of drawing empty axes. [3913033]
+- Compare Packets: Previous and Next Difference (F7, Shift+F7, as in VS
+  Code's diff editor) step through the fields that differ, saying "2 of
+  14"; two identical packets say why nothing is listed, with a Show All
+  Fields button; and a pair that can't be read no longer leaves the
+  previous pair's table under the error. [e08202e] [9ba68e2]
+- Flow Graph: Page Up/Down and Home/End move through the packets, ↓ moves
+  on past the rows read so far instead of stopping, and ↓ or ↑ with nothing
+  selected starts at the first packet on screen. [6b617ba] [9ba68e2]
+
+[831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
+[8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
+[0b02403]: https://github.com/DenPaz/pcap-lens/commit/0b02403
+[46d26cd]: https://github.com/DenPaz/pcap-lens/commit/46d26cd
+[cdcb0bb]: https://github.com/DenPaz/pcap-lens/commit/cdcb0bb
+[c68e340]: https://github.com/DenPaz/pcap-lens/commit/c68e340
+[e27c062]: https://github.com/DenPaz/pcap-lens/commit/e27c062
+[824d377]: https://github.com/DenPaz/pcap-lens/commit/824d377
+[82317fb]: https://github.com/DenPaz/pcap-lens/commit/82317fb
+[02811a3]: https://github.com/DenPaz/pcap-lens/commit/02811a3
+[1bd35ac]: https://github.com/DenPaz/pcap-lens/commit/1bd35ac
+[3913033]: https://github.com/DenPaz/pcap-lens/commit/3913033
+[e08202e]: https://github.com/DenPaz/pcap-lens/commit/e08202e
+[6b617ba]: https://github.com/DenPaz/pcap-lens/commit/6b617ba
+[9ba68e2]: https://github.com/DenPaz/pcap-lens/commit/9ba68e2
+
 ## 0.38.0 — 2026-11-27
 
 ### Added

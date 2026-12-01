@@ -1408,6 +1408,72 @@ suite("webview lib: coloring", () => {
     assert.equal(lib.rowColors(undefined, coloring), null);
   });
 
+  test("findMissText: where Find looked, among which packets, with Match case", () => {
+    const miss = (o) =>
+      lib.findMissText({
+        mode: "string",
+        where: "bytes",
+        caseSensitive: false,
+        filter: "",
+        shown: 26,
+        ...o,
+      });
+    assert.equal(miss({}), "No match in the packet bytes");
+    assert.equal(miss({ where: "list" }), "No match in the packet list");
+    assert.equal(miss({ mode: "regex", where: "details" }), "No match in the packet details");
+    assert.equal(miss({ mode: "hex", where: "list" }), "No match in the packet bytes");
+    assert.equal(
+      miss({ filter: "dns", shown: 6 }),
+      "No match in the packet bytes (6 packets shown)",
+    );
+    assert.equal(
+      miss({ filter: "dns", shown: 1 }),
+      "No match in the packet bytes (1 packet shown)",
+    );
+    assert.equal(miss({ caseSensitive: true }), "No match in the packet bytes, with Match case on");
+    assert.equal(miss({ mode: "hex", caseSensitive: true }), "No match in the packet bytes");
+    assert.equal(miss({ mode: "filter" }), "No packet matches");
+    assert.equal(
+      miss({ mode: "filter", filter: "tcp", shown: 1200 }),
+      "No packet shown matches (1,200 packets shown)",
+    );
+  });
+
+  test("gotoMiss: why Go to Packet found no row, and whether clearing the filter helps", () => {
+    assert.deepEqual(lib.gotoMiss(7, { filter: "dns", frames: 26, reading: false }), {
+      text: "Packet 7 is not displayed with the current filter.",
+      clear: true,
+    });
+    // It said "the current filter" with no filter at all.
+    assert.deepEqual(lib.gotoMiss(40, { filter: "", frames: 26, reading: false }), {
+      text: "There is no packet 40: the capture's packets are numbered 1 to 26.",
+      clear: false,
+    });
+    assert.deepEqual(lib.gotoMiss(40, { filter: "dns", frames: 26, reading: false }), {
+      text: "There is no packet 40: the capture's packets are numbered 1 to 26.",
+      clear: false,
+    });
+    assert.equal(
+      lib.gotoMiss(2, { filter: "", frames: 1, reading: false }).text,
+      "There is no packet 2: the capture has one packet.",
+    );
+    assert.deepEqual(lib.gotoMiss(5000, { filter: "", frames: 1200, reading: true }), {
+      text: "Packet 5,000 hasn't been read yet (1,200 so far): try again when it is.",
+      clear: false,
+    });
+  });
+
+  test("filterAnnouncement: the matches out of every packet, or a cleared filter", () => {
+    assert.equal(lib.filterAnnouncement("dns", 6, 26), "6 of 26 packets match the filter.");
+    assert.equal(lib.filterAnnouncement("dns", 1, 26), "1 of 26 packets matches the filter.");
+    assert.equal(
+      lib.filterAnnouncement("tcp", 1200, 1500000),
+      "1,200 of 1,500,000 packets match the filter.",
+    );
+    assert.equal(lib.filterAnnouncement("", 26, 26), "Filter cleared: all 26 packets shown.");
+    assert.equal(lib.filterAnnouncement("sip", 0, 26), null, "the empty list speaks for it");
+  });
+
   test("filterErrorText: tshark's error without the echo the box already underlines", () => {
     const expr = "ip.addr == 1.2.3";
     assert.equal(

@@ -205,6 +205,41 @@
     copiedButtons.set(button, { children, timer });
   }
 
+  /**
+   * Focus a panel's main table, list or chart when its first content
+   * arrives and nothing in the panel has the focus yet: a panel opened with
+   * the keyboard started on the page itself, with the toolbar to Tab
+   * through first. A control the user already chose keeps the focus.
+   * @param {Element | null | undefined} target
+   */
+  function focusIfIdle(target) {
+    const active = document.activeElement;
+    if (target instanceof HTMLElement && (!active || active === document.body)) {
+      target.focus({ preventScroll: true });
+    }
+  }
+
+  /**
+   * Focus the first candidate that can take it (on the page, not disabled,
+   * not hidden): where the focus goes after a row it was in is redrawn,
+   * moved or removed, which left it on the page.
+   * @param {...(Element | null | undefined)} candidates
+   */
+  function focusFirst(...candidates) {
+    for (const c of candidates) {
+      if (
+        c instanceof HTMLElement &&
+        c.isConnected &&
+        !(/** @type {HTMLButtonElement} */ (c).disabled) &&
+        c.getClientRects().length
+      ) {
+        c.focus();
+        return c;
+      }
+    }
+    return null;
+  }
+
   /** @type {any} */ (window).PcapPanel = {
     h,
     s,
@@ -214,5 +249,7 @@
     charWidth,
     announce,
     copied,
+    focusIfIdle,
+    focusFirst,
   };
 })();

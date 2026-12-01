@@ -1017,6 +1017,84 @@
     /\s+|r?"(?:[^"\\]|\\.)*(?:"|$)|'(?:[^'\\]|\\.)*(?:'|$)|===|!==|==|!=|>=|<=|~=|&&|\|\||\^\^|[<>!~&|^+\-*/%]|[@$]?[A-Za-z0-9_][A-Za-z0-9_.:-]*|\$\{[^}]*\}?|[\s\S]/gy;
 
   /**
+   * What a screen reader hears when a filter has been applied (the status
+   * bar's counts aren't a live region): the matches out of every packet,
+   * or that the filter was cleared. Null for no match: the empty list says
+   * why in its own live region.
+   *
+   * @param {string} expr the filter applied ("" = cleared)
+   * @param {number} matches
+   * @param {number} frames the capture's packets
+   * @returns {string | null}
+   */
+  function filterAnnouncement(expr, matches, frames) {
+    if (!expr) {
+      return `Filter cleared: all ${frames.toLocaleString()} packets shown.`;
+    }
+    if (!matches) {
+      return null; // (the empty list says why, in its own live region)
+    }
+    return `${matches.toLocaleString()} of ${frames.toLocaleString()} packets ${
+      matches === 1 ? "matches" : "match"
+    } the filter.`;
+  }
+
+  /**
+   * What Find says when nothing matched: where it looked, among which
+   * packets, and that Match case was on (the usual reason). It said only
+   * "Not found".
+   *
+   * @param {{mode: string, where: string, caseSensitive: boolean, filter: string, shown: number}} search
+   */
+  function findMissText({ mode, where, caseSensitive, filter, shown }) {
+    const n = shown.toLocaleString();
+    const among = filter ? ` (${n} ${shown === 1 ? "packet" : "packets"} shown)` : "";
+    if (mode === "filter") {
+      return filter ? `No packet shown matches${among}` : "No packet matches";
+    }
+    const place =
+      mode === "hex" || where === "bytes"
+        ? "the packet bytes"
+        : where === "list"
+          ? "the packet list"
+          : "the packet details";
+    const text = mode === "string" || mode === "regex";
+    return `No match in ${place}${among}${text && caseSensitive ? ", with Match case on" : ""}`;
+  }
+
+  /**
+   * Why Go to Packet found no row for `frame`, and whether clearing the
+   * filter would help. It always said "not displayed with the current
+   * filter", also with no filter: past the capture's last packet, or past
+   * the packets read so far while it is still read.
+   *
+   * @param {number} frame
+   * @param {{filter: string, frames: number, reading: boolean}} view the
+   *   applied filter, the packets known and whether more are coming
+   * @returns {{text: string, clear: boolean}}
+   */
+  function gotoMiss(frame, { filter, frames, reading }) {
+    const n = frame.toLocaleString();
+    if (frame > frames) {
+      return reading
+        ? {
+            text: `Packet ${n} hasn't been read yet (${frames.toLocaleString()} so far): try again when it is.`,
+            clear: false,
+          }
+        : {
+            text:
+              frames === 1
+                ? `There is no packet ${n}: the capture has one packet.`
+                : `There is no packet ${n}: the capture's packets are numbered 1 to ${frames.toLocaleString()}.`,
+            clear: false,
+          };
+    }
+    return filter
+      ? { text: `Packet ${n} is not displayed with the current filter.`, clear: true }
+      : { text: `Packet ${n} isn't in the list.`, clear: false };
+  }
+
+  /**
    * tshark's filter error as the viewer shows it: without its echo of the
    * filter and the `^~~~` line marking the refused part under it, which the
    * filter box already underlines (`filterSegments`). An echo of anything
@@ -4327,6 +4405,9 @@
     sequenceSummary,
     filterSegments,
     filterErrorText,
+    filterAnnouncement,
+    gotoMiss,
+    findMissText,
     PANE_LAYOUTS,
     paneLayout,
     splitterOrientations,

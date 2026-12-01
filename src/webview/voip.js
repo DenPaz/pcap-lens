@@ -28,6 +28,8 @@
     /** @type {any} */ analysis: null,
     /** @type {any[]} */ registrations: [],
     listing: false,
+    /** Stop was pressed while the calls were read (the cancel then says so). */
+    stopped: false,
   };
 
   const app = /** @type {HTMLElement} */ (document.getElementById("app"));
@@ -49,6 +51,7 @@
     Play: "play",
     "Save Audio…": "file-media",
     "Filter Stream": "filter",
+    Stop: "debug-stop",
   };
 
   /** @param {string} label @param {string} id @param {string} title */
@@ -70,6 +73,10 @@
     h("input", { type: "checkbox", id: "voip-heuristic" })
   );
   const status = h("div", { class: "status", role: "status" });
+  // Stops reading the calls (a pass over the whole capture: 17 s for a
+  // million packets); only closing the panel did.
+  const stopList = button("Stop", "voip-stop", "Stop reading the calls: what is shown stays");
+  stopList.classList.add("hidden");
   const notice = h("div", { class: "notice error hidden", role: "alert" });
   app.append(
     title,
@@ -81,7 +88,7 @@
       ]),
       h("span", { class: "spacer" }),
     ]),
-    status,
+    h("div", { class: "status-row" }, [status, stopList]),
     notice,
   );
 
@@ -206,6 +213,12 @@
   app.append(regsHeading, regsTable);
 
   refresh.addEventListener("click", () => list());
+  stopList.addEventListener("click", () => {
+    if (state.listing) {
+      state.stopped = true;
+      vscode.postMessage({ type: "stopList" });
+    }
+  });
   heuristic.addEventListener("change", () => list());
   /**
    * A table's row menu: its toolbar's buttons that can act (the same actions),
@@ -332,11 +345,25 @@
   });
 
   function list() {
-    state.listing = true;
+    setListing(true);
+    state.stopped = false;
     state.heuristic = heuristic.checked;
     status.textContent = "Reading calls and media streams…";
     notice.classList.add("hidden");
     vscode.postMessage({ type: "list", heuristic: state.heuristic });
+  }
+
+  /**
+   * Whether the calls are being read: the Stop button shows meanwhile (a
+   * focus on it goes to Refresh when it hides).
+   * @param {boolean} on
+   */
+  function setListing(on) {
+    state.listing = on;
+    if (!on && document.activeElement === stopList) {
+      refresh.focus();
+    }
+    stopList.classList.toggle("hidden", !on);
   }
 
   /** The selected call's streams with their channel (0: the caller's, left) and start. */
@@ -910,7 +937,7 @@
         list();
         return;
       case "calls": {
-        state.listing = false;
+        setListing(false);
         state.calls = msg.calls;
         state.streams = msg.streams;
         state.registrations = msg.registrations ?? [];
@@ -927,6 +954,10 @@
         renderRegistrations();
         resetCallAudio();
         audio.classList.add("hidden");
+        kit.focusIfIdle(
+          callsTable.querySelector('tr[aria-selected="true"]') ??
+            app.querySelector('tbody tr[tabindex="0"]'),
+        );
         return;
       }
       case "analysis":
@@ -962,8 +993,16 @@
         if (msg.id !== undefined && msg.id !== state.requestId) {
           return;
         }
-        state.listing = false;
-        status.textContent = "";
+        status.textContent =
+          msg.cancelled && state.stopped && msg.id === undefined
+            ? state.calls.length || state.streams.length
+              ? "Stopped. The calls below are from the reading before."
+              : "Stopped."
+            : "";
+        if (msg.id === undefined) {
+          state.stopped = false;
+        }
+        setListing(false);
         audioNote.textContent = "";
         callAudioNote.textContent = "";
         if (!msg.cancelled) {

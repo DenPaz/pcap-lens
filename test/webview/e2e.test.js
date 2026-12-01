@@ -404,6 +404,14 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     );
     assert.deepEqual(await rowNumbers(), [4, 7]);
     assert.match(await page.textContent("#status-left"), /Displayed: 2/);
+    // The status bar isn't a live region: screen readers hear the count.
+    await page.waitForFunction(() =>
+      /^2 of \d+ packets match the filter\.$/.test(document.getElementById("announce").textContent),
+    );
+    assert.equal(
+      await page.getAttribute("#detail-tree", "aria-label"),
+      "Fields of the selected packet",
+    );
   });
 
   test("selecting a packet shows the tree and bytes, with two-way highlighting", async () => {
@@ -1128,9 +1136,35 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.selectOption("#find-mode", "string");
     await page.fill("#find-input", "no such text anywhere");
     await page.press("#find-input", "Enter");
+    // Where it looked, not just "Not found"; and that Match case was on.
     await page.waitForFunction(
-      () => document.querySelector("#find-status").textContent === "Not found",
+      () => document.querySelector("#find-status").textContent === "No match in the packet bytes",
     );
+    await page.check("#find-case");
+    await page.press("#find-input", "Enter");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#find-status").textContent ===
+        "No match in the packet bytes, with Match case on",
+    );
+    await page.uncheck("#find-case");
+
+    // Closing the bar stops a search still running: it used to jump to its
+    // match after the bar was gone.
+    await page.selectOption("#find-in", "details");
+    await page.fill("#find-input", "Content-Type: text");
+    await page.press("#find-input", "Enter");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#find-bar.hidden", { state: "attached" });
+    await page.waitForTimeout(1500);
+    assert.match(
+      await page.textContent("#status-left"),
+      /Selected packet: 9(\D|$)/,
+      "no jump after the bar closed",
+    );
+    await page.keyboard.press("Control+f");
+    await page.waitForSelector("#find-bar:not(.hidden)");
+    await page.selectOption("#find-in", "bytes");
 
     // Text can be looked for in the packet list or the packet details instead of the bytes.
     assert.ok(await page.isVisible("#find-in"));
@@ -1180,14 +1214,14 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     );
     await page.waitForFunction(() =>
       /No packet in this capture has dns\.qry\.name/.test(
-        document.querySelector("#list-empty .empty-hints").textContent,
+        document.querySelector("#list-empty .empty-hints")?.textContent ?? "",
       ),
     );
 
     // A case-sensitive comparison: the hint's filter applies with one click.
     await applyTyped('http.host == "Example.com"');
     await page.waitForFunction(() =>
-      /case-sensitive/.test(document.querySelector("#list-empty .empty-hints").textContent),
+      /case-sensitive/.test(document.querySelector("#list-empty .empty-hints")?.textContent ?? ""),
     );
     assert.match(await hints(), /lower\(http\.host\) == "example\.com"/);
     await page.click("#list-empty .empty-hints button:has-text('Apply')");
@@ -1201,7 +1235,9 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     // Every field occurs: the values are worth a look; Previous Filter goes back.
     await applyTyped("frame.len > 99999");
     await page.waitForFunction(() =>
-      /Every field occurs/.test(document.querySelector("#list-empty .empty-hints").textContent),
+      /Every field occurs/.test(
+        document.querySelector("#list-empty .empty-hints")?.textContent ?? "",
+      ),
     );
     assert.deepEqual(await axeViolations(page, { exclude: [["#bytes"]] }), []);
     const prev = page.locator("#list-empty button:has-text('Previous Filter')");
@@ -1212,10 +1248,14 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.waitForSelector("#builder-values [role=option]");
     await page.keyboard.press("Escape");
     await page.waitForSelector("#builder.hidden", { state: "attached" });
-    await prev.click();
+    // From the keyboard: the button goes away with the empty list, and the
+    // focus goes to the packet list (it fell to the page, Tab began again).
+    await prev.focus();
+    await page.keyboard.press("Enter");
     await page.waitForFunction(
       () => document.querySelectorAll("#list-rows .list-row:not(.loading)").length === 1,
     );
+    await page.waitForFunction(() => document.activeElement?.id === "list-viewport");
 
     // Edit Filter focuses the box; Clear Filter shows every packet again.
     await applyTyped("frame.len > 99999");
@@ -1389,6 +1429,17 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.click("#filter-error button:has-text('Clear filter and go')");
     await waitSelected(4);
     assert.doesNotMatch(await status(), /Displayed/);
+
+    // Past the last packet with no filter: it says so (it blamed "the
+    // current filter", which there wasn't), and offers no filter to clear.
+    await post({ type: "goto", number: 999 });
+    await page.waitForFunction(() =>
+      /There is no packet 999: the capture's packets are numbered 1 to \d+\./.test(
+        document.querySelector("#filter-error").textContent,
+      ),
+    );
+    assert.equal(await page.$$eval("#filter-error button", (bs) => bs.length), 0);
+    await waitSelected(4);
   });
 
   test("related packets of the selected one are marked in the list", async () => {
