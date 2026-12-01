@@ -158,14 +158,16 @@ export function isFrameRanges(text: string): boolean {
 /**
  * A packet number as typed: digits, with a leading "#" or thousands
  * separators ("1,234", "1 234") allowed; undefined for anything else
- * (Number() took "", "0x10" and "1e3").
+ * (Number() took "", "0x10" and "1e3"). Separators must group thousands:
+ * stripping them anywhere read "1,2" as packet 12 (Codex review).
  */
 export function parsePacketNumber(text: string): number | undefined {
-  const digits = text
-    .trim()
-    .replace(/^#\s*/, "")
-    .replace(/[,_'\s\u00a0\u202f]/g, "");
-  if (!/^\d{1,15}$/.test(digits)) {
+  const typed = text.trim().replace(/^#\s*/, "");
+  if (!/^\d+$/.test(typed) && !/^\d{1,3}(?:[,_'\s\u00a0\u202f]\d{3})+$/.test(typed)) {
+    return undefined;
+  }
+  const digits = typed.replace(/\D/g, "");
+  if (digits.length > 15) {
     return undefined;
   }
   const n = Number(digits);

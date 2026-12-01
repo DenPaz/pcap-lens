@@ -188,8 +188,13 @@
     updateStepper();
   }
 
-  /** The rows that differ (not their parents): what Previous/Next step through. */
-  const differences = () => state.rows.filter((r) => r.status !== "same");
+  /**
+   * The rows that differ (not their parents) among those drawn: what
+   * Previous/Next step through. Past MAX_ROWS rows aren't drawn, and a step
+   * to one announced a difference it could neither mark nor show (Codex
+   * review).
+   */
+  const differences = () => state.rows.filter((r) => r.status !== "same" && drawn.has(r));
 
   /** Enable the stepper and show where the current difference is. */
   function updateStepper() {
@@ -198,7 +203,8 @@
     for (const b of [prevBtn, nextBtn]) {
       /** @type {HTMLButtonElement} */ (b).disabled = !diffs.length;
     }
-    position.textContent = at >= 0 ? `${at + 1} of ${diffs.length}` : "";
+    position.textContent =
+      at >= 0 ? `${(at + 1).toLocaleString()} of ${diffs.length.toLocaleString()}` : "";
   }
 
   /**
@@ -219,7 +225,7 @@
     const [a, b] = state.packets;
     const r = state.current;
     kit.announce(
-      `Difference ${i + 1} of ${diffs.length}: ${describe(r.status, a.number, b.number)}, ${r.a ?? r.b}`,
+      `Difference ${(i + 1).toLocaleString()} of ${diffs.length.toLocaleString()}: ${describe(r.status, a.number, b.number)}, ${r.a ?? r.b}`,
     );
   }
 

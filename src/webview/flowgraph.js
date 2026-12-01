@@ -39,6 +39,8 @@
     /** @type {number | null} */ selected: null,
     /** A row index moved to before its page came: selected when it lands. @type {number | null} */
     pending: null,
+    /** Enter was pressed while `pending` was on its way: go there when it lands. */
+    gotoPending: false,
     /** The first row drawn: where ↓/↑ start when nothing is selected. */
     firstShown: 0,
     loaded: false,
@@ -92,6 +94,7 @@
     state.loaded = false;
     state.selected = null;
     state.pending = null;
+    state.gotoPending = false;
     state.firstShown = 0;
     notice.classList.add("hidden");
     statusText.textContent = "Reading the displayed packets…";
@@ -142,6 +145,10 @@
         // The row a key moved to has come: select it (render draws it so).
         state.pending = null;
         state.selected = waiting.number;
+        if (state.gotoPending) {
+          state.gotoPending = false;
+          vscode.postMessage({ type: "goto", frame: waiting.number });
+        }
       }
       render();
       if (first && state.total) {
@@ -358,6 +365,11 @@
         if (state.selected !== null) {
           e.preventDefault();
           vscode.postMessage({ type: "goto", frame: state.selected });
+        } else if (state.pending !== null) {
+          // The row moved to is still on its way: go there when it lands
+          // (Enter did nothing and had to be pressed again; Codex review).
+          e.preventDefault();
+          state.gotoPending = true;
         }
         return;
       default:
@@ -382,12 +394,13 @@
    */
   function moveTo(index) {
     const target = Math.max(0, Math.min(state.total - 1, index));
+    state.gotoPending = false;
     const arrow = arrowAt(target);
     if (arrow) {
       state.pending = null;
       state.selected = arrow.number;
     } else {
-      // (Enter waits for it: it would have gone to the row moved from.)
+      // (Enter then goes there when it lands, not to the row moved from.)
       state.pending = target;
       state.selected = null;
       request(Math.floor(target / PAGE));

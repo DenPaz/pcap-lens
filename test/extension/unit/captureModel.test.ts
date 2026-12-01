@@ -87,6 +87,11 @@ suite("live capture and editing helpers", () => {
     for (const text of ["", "0", "0x10", "1e3", "4.0", "-3", "abc", "12a"]) {
       assert.equal(parsePacketNumber(text), undefined, text);
     }
+    // A separator that doesn't group thousands is a typo, not packet 12
+    // (stripping every separator read "1,2" as 12).
+    for (const text of ["1,2", "12,34", "1,2345", ",123", "123,", "1,,234", "1 2 3"]) {
+      assert.equal(parsePacketNumber(text), undefined, text);
+    }
   });
 
   test("Go to Packet's box: quiet while empty, no limit while the capture is read", () => {

@@ -1544,9 +1544,12 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     await selectedIs(first);
 
     // End reaches the last packet, whose page wasn't read: it is selected
-    // when it comes, and the view shows it.
+    // when it comes, and the view shows it. Enter pressed before it came
+    // goes there when it does (it did nothing).
     await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
     await selectedIs(total);
+    await expectLast(log, { type: "goto", frame: total });
     assert.equal(
       await page.$eval(`#flow-row-${total}`, (g) => g.getAttribute("aria-posinset")),
       String(total),
@@ -1809,6 +1812,39 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     assert.equal(await page.isVisible("table.compare"), false);
     assert.equal(await page.isVisible("#cmp-goto-a"), false);
     assert.equal(await page.isDisabled("#cmp-next"), true);
+  });
+
+  test("compare packets: the stepper stays on the rows drawn", async () => {
+    // 6,000 fields that differ: only the first 5,000 rows are drawn, and a
+    // step past them announced a difference it couldn't mark or show.
+    const tree = (value) => [
+      {
+        name: "p",
+        label: "Proto",
+        children: Array.from({ length: 6000 }, (_, i) => ({
+          name: `p.f${i}`,
+          label: `Field ${i}: ${value}`,
+        })),
+      },
+    ];
+    const { page } = await openGraphPanel("compare.js", async (msg, reply) => {
+      if (msg.type === "ready") {
+        await reply({
+          type: "show",
+          a: { number: 1, tree: tree("a") },
+          b: { number: 2, tree: tree("b") },
+        });
+      }
+    });
+    await page.waitForSelector("table.compare tbody tr");
+    assert.match(await page.textContent(".cmp-more"), /^1,001 more rows not shown\.$/);
+    await page.keyboard.press("Shift+F7");
+    await page.waitForSelector("tr.cmp-current");
+    assert.equal(await page.textContent("#cmp-position"), "4,999 of 4,999");
+    assert.equal(
+      await page.$eval("tr.cmp-current", (tr) => tr.children[1].textContent),
+      "Field 4998: a",
+    );
   });
 
   test("VoIP calls: calls, call flow, streams, analysis, audio, filters", async () => {

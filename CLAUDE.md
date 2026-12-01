@@ -221,8 +221,9 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   snippets (pure); `src/commands/mcp.ts` its VS Code registration.
   `src/captureModel.ts` pure capture/editing helpers (file names, durations,
   date-times as bigint ns; packet numbers as typed, `parsePacketNumber` and
-  `packetNumberProblem` for Go to Packet and Compare with Packet: no error
-  in an empty box, no upper bound while the capture is still read,
+  `packetNumberProblem` for Go to Packet and Compare with Packet: thousands
+  separators only between groups of three (Codex review: stripping them
+  anywhere read "1,2" as 12), no error in an empty box, no upper bound while the capture is still read,
   `session.lastFrame`, since `openInfo.frames` is the first batch's count
   until "done"); `src/tempCaptures.ts` unsaved captures;
   `src/commands/capture.ts` and `editCapture.ts` (start/stop, editing),
@@ -1839,8 +1840,10 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   Enter; ↑/↓ with nothing selected start at the first row drawn
   (`state.firstShown`; it was packet 1 wherever the view was). A move onto
   a row whose page hasn't come (`moveTo`) asks for it and keeps the index in
-  `state.pending` (the selection cleared meanwhile, so Enter waits), and the
-  page's arrival selects it: ↓ at a page's end did nothing.
+  `state.pending` (the selection cleared meanwhile; an Enter then sets
+  `gotoPending`, and the arrival goes to the packet: it did nothing, Codex
+  review), and the page's arrival selects it: ↓ at a page's end did
+  nothing.
 - **TCP stream graphs** (`tcp_graph {stream | frame}`, `TcpGraphPanel`,
   `tcpgraph.js`): one `-Y tcp.stream == N` pass (fields `_TCP_GRAPH_FIELDS`;
   FT_NONE flags like `tcp.analysis.retransmission` print 1 when set) parsed
@@ -1878,7 +1881,9 @@ transport,external}`, `open {names}`): `DissectionOptions.names` holds the
   5000 rows. _Previous/Next Difference_ (`#cmp-prev`/`#cmp-next`, F7 /
   Shift+F7 anywhere in the panel, as VS Code's diff editor) step through
   the rows whose status isn't `same` (not their parents), wrapping
-  around: `state.current` (a row object, so Only differences keeps it;
+  around, through the rows drawn only (`drawn`: past `MAX_ROWS` a step
+  announced a difference it couldn't mark or show; Codex review):
+  `state.current` (a row object, so Only differences keeps it;
   a new pair starts over) is `tr.cmp-current` with `aria-current`,
   scrolled into view, `#cmp-position` says "2 of 14" and the step is
   announced ("Difference 2 of 14: Differs, …"). The table takes the focus
