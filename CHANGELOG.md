@@ -39,7 +39,7 @@ commit) that made it. The format follows
   anything is typed, takes packets a capture still being read already shows
   (it stopped at the first thousand), and says when a packet doesn't exist
   instead of blaming a filter that isn't there; Compare with Packet too.
-  [cdcb0bb]
+  [cdcb0bb] [9ba68e2]
 - Find Packet says where it looked when nothing matches ("No match in the
   packet list (6 packets shown), with Match case on") instead of "Not
   found", and closing the find bar stops a search still running, which
@@ -67,10 +67,10 @@ commit) that made it. The format follows
   Code's diff editor) step through the fields that differ, saying "2 of
   14"; two identical packets say why nothing is listed, with a Show All
   Fields button; and a pair that can't be read no longer leaves the
-  previous pair's table under the error. [e08202e]
+  previous pair's table under the error. [e08202e] [9ba68e2]
 - Flow Graph: Page Up/Down and Home/End move through the packets, ↓ moves
   on past the rows read so far instead of stopping, and ↓ or ↑ with nothing
-  selected starts at the first packet on screen. [6b617ba]
+  selected starts at the first packet on screen. [6b617ba] [9ba68e2]
 
 [831c9a3]: https://github.com/DenPaz/pcap-lens/commit/831c9a3
 [8e4f62a]: https://github.com/DenPaz/pcap-lens/commit/8e4f62a
@@ -86,6 +86,7 @@ commit) that made it. The format follows
 [3913033]: https://github.com/DenPaz/pcap-lens/commit/3913033
 [e08202e]: https://github.com/DenPaz/pcap-lens/commit/e08202e
 [6b617ba]: https://github.com/DenPaz/pcap-lens/commit/6b617ba
+[9ba68e2]: https://github.com/DenPaz/pcap-lens/commit/9ba68e2
 
 ## 0.38.0 — 2026-11-27
 
