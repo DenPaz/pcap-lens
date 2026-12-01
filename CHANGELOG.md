@@ -19,9 +19,11 @@ commit) that made it. The format follows
 - A packet holding a large decoded HTTP body (about 12 MB or more) said its
   details were too large to show, and HTTP Exchange the same; the field now
   shows the start of its value. A 32 MiB body could take minutes first.
+  [9fb6f4f]
 
 [a508b90]: https://github.com/DenPaz/pcap-lens/commit/a508b90
 [004c357]: https://github.com/DenPaz/pcap-lens/commit/004c357
+[9fb6f4f]: https://github.com/DenPaz/pcap-lens/commit/9fb6f4f
 
 ## 0.39.0 — 2026-12-01
 
