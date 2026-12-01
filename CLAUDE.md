@@ -3221,7 +3221,11 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   partly replayed (N packets read): tshark was killed…" in a progress
   report, which the harness now keeps (`Server.call` joins progress `log`
   lines into the result's), and `replay_cut_short` makes such a replay,
-  and a two-capture one, a note with no baseline.
+  and a two-capture one, a note with no baseline. The run of 2026-12-01
+  on `dev` then found `http_xpress_blocks`' response body (32 MiB once
+  tshark decompresses it) failing "http body shape": `http_body` cuts at
+  `MAX_BODY_BYTES` (16 MiB) and says `truncated`, which the check ignored
+  (`body_shape_ok`).
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage

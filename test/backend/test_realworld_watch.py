@@ -229,6 +229,16 @@ def test_tshark_counts_skip_what_a_dissector_printed(
     assert harness.replayable(tmp_path / "x.pcap", "tcp") == 2
 
 
+def test_an_http_body_cut_at_the_limit_has_the_right_shape(harness: ModuleType) -> None:
+    ok = harness.body_shape_ok
+    assert ok({"hex": "abcd", "size": 2, "truncated": False})
+    assert not ok({"hex": "abcd", "size": 3, "truncated": False})
+    # A body past 16 MiB comes cut, saying so (http_xpress_blocks: 32 MiB).
+    assert ok({"hex": "ab" * 8, "size": 16, "truncated": True})
+    assert not ok({"hex": "ab" * 16, "size": 16, "truncated": True}), "cut, yet whole"
+    assert not ok({"hex": "xyz0", "size": 2, "truncated": False})
+
+
 def test_overview_rows_against_their_filters(harness: ModuleType) -> None:
     status = harness.overview_row_status
     assert status("exact", 5, 5) == "ok"

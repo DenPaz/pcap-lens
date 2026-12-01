@@ -1094,9 +1094,9 @@ def _sessions(run: Run) -> None:
             if body is not None:
                 run.check(
                     "http body shape",
-                    len(body["hex"]) == 2 * body["size"]
-                    and all(ch in "0123456789abcdef" for ch in body["hex"][:2000]),
-                    f"size {body['size']}, {len(body['hex'])} hex digits",
+                    body_shape_ok(body),
+                    f"size {body['size']}, {len(body['hex'])} hex digits"
+                    + (" (truncated)" if body.get("truncated") else ""),
                 )
     dns = run.call("sessions dns", "stats", {"kind": "dns_queries"})
     if dns is not None:
@@ -1135,6 +1135,15 @@ def _sessions(run: Run) -> None:
                 got is not None and got >= row["cells"][3],
                 f"{row['filter']} matches {got} packets for {row['cells'][3]} connections",
             )
+
+
+def body_shape_ok(body: dict[str, Any]) -> bool:
+    """An http_body answer: hex digits for ``size`` bytes, or for fewer when
+    it says ``truncated`` (a body past MAX_BODY_BYTES, 16 MiB, comes cut:
+    http_xpress_blocks' decompressed 32 MiB)."""
+    digits, size = len(body["hex"]), body["size"]
+    whole = digits == 2 * size if not body.get("truncated") else 0 < digits < 2 * size
+    return whole and digits % 2 == 0 and all(c in "0123456789abcdef" for c in body["hex"][:2000])
 
 
 def http_request_messages(capture: str) -> int | None:
