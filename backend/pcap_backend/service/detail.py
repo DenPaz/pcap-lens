@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import wait
 from pathlib import Path
 from typing import Any
@@ -13,6 +13,8 @@ from pcap_backend import pdml
 from pcap_backend.cancellation import CancelledError, CancelToken
 from pcap_backend.protocol import InvalidParamsError, RequestContext, RpcError, param
 from pcap_backend.tshark import (
+    TAIL_BYTES,
+    LongLine,
     RunResult,
     StreamResult,
     ToolError,
@@ -52,6 +54,10 @@ _COMPRESSED_MAGIC = (b"\x1f\x8b", b"\x28\xb5\x2f\xfd", b"\x04\x22\x4d\x18")
 # that were read whole and never answered (Wireshark's dvb_s2_table_coverage:
 # 4 GB for one packet). Real packets stay far below it.
 MAX_DETAIL_BYTES = 64 << 20
+# The longest PDML line kept whole: past it a field keeps the start of its
+# value (_bounded_pdml), so a large decoded body doesn't make its packet's
+# details too large to show.
+MAX_PDML_LINE = 4 << 20
 
 # FT_FRAMENUM fields by name, while the field catalogue is still loading.
 _FRAMENUM_HINT = re.compile(
@@ -291,22 +297,45 @@ class DetailMixin(DissectionMixin):
             self._catalog_warming.clear()
 
 
-def _bounded_pdml(argv: list[str], number: int, ctx: RequestContext) -> RunResult:
+def _bounded_pdml(
+    argv: list[str],
+    number: int,
+    ctx: RequestContext,
+    long_fields: Mapping[bytes, int] | None = None,
+) -> RunResult:
     """tshark's PDML for one packet, read up to MAX_DETAIL_BYTES (a ToolError
-    past that: tshark is stopped)."""
+    past that: tshark is stopped). A field line longer than MAX_PDML_LINE (a
+    decoded HTTP body of 32 MiB is 168 MB of hex on one line, and tshark's
+    ``data`` and ``data.data`` hold it again) keeps its attributes and the
+    start of its ``show`` (``pdml.shortened_field``), so the packet's tree
+    still shows; one that isn't a field counts as too large. ``long_fields``
+    lets named fields keep more (HTTP Exchange: the body it shows), and the
+    limit grows by twice that (a request's and a response's)."""
+    keep = dict(long_fields or {})
+    limit = MAX_DETAIL_BYTES + 2 * sum(keep.values())
     result = StreamResult()
     out: list[bytes] = []
     size = 0
-    lines = stream_lines(argv, result, ctx.token)
+    lines = stream_lines(argv, result, ctx.token, max_line=max([MAX_PDML_LINE, *keep.values()]))
     try:
-        for line in lines:
+        for raw in lines:
+            line: bytes | None = raw
+            length = raw.length if isinstance(raw, LongLine) else len(raw)
+            if length > MAX_PDML_LINE:
+                most = keep.get(pdml.field_name(raw) or b"", MAX_PDML_LINE)
+                if length > most:
+                    tail = raw.tail if isinstance(raw, LongLine) else raw[-TAIL_BYTES:]
+                    line = pdml.shortened_field(raw[:most], tail)
+            if line is None:
+                size = limit + 1
+                break
             size += len(line) + 1
-            if size > MAX_DETAIL_BYTES:
+            if size > limit:
                 break
             out.append(line)
     finally:
         lines.close()
-    if size > MAX_DETAIL_BYTES:
+    if size > limit:
         # ("** (tshark:123) 12:00:00.000 [Epan WARNING] -- Dissector bug, …")
         why = "; ".join(
             re.sub(r"^\*\* \(\S+\) [\d:.]+ \[[^\]]*\] (?:-- )?", "", w)

@@ -86,6 +86,44 @@ def parse_pdml(
 _BITS_RE = re.compile(r"^[01.]{4}(?: [01.]{4})* = ")
 
 
+_FIELD_HEAD = re.compile(rb"(\s*<field\b.*?)\s(show|value|unmaskedvalue)=\"", re.DOTALL)
+_PARTIAL_ENTITY = re.compile(rb"&[^;\"]*$")
+_HEX_SHOW = re.compile(rb"[0-9a-f]{2}(?::[0-9a-f]{2})*:?[0-9a-f]?")
+
+
+_FIELD_NAME = re.compile(rb'\s*<field name="([^"]*)"')
+
+
+def field_name(line: bytes) -> bytes | None:
+    """The name of the PDML field a line opens, if it opens one."""
+    m = _FIELD_NAME.match(line)
+    return m[1] if m else None
+
+
+def shortened_field(head: bytes, tail: bytes) -> bytes | None:
+    """A PDML field line too long to keep (``tshark.LongLine``: its start
+    ``head`` and its last bytes ``tail``) rebuilt from what was kept: its
+    attributes up to ``show`` (name, showname, size, pos), the start of
+    ``show`` (whole hex bytes, or text without a cut entity) and no
+    ``value``, closed as the line was (a field without ``show``, as tshark's
+    ``data`` holding a body: no value at all). None when ``head`` holds no
+    field's value (a dissector looping, say)."""
+    m = _FIELD_HEAD.match(head)
+    if not m:
+        return None
+    close = b"/>" if tail.rstrip().endswith(b"/>") else b">"
+    if m[2] != b"show":
+        return m[1] + close
+    show = head[m.end() :]
+    if (quote := show.find(b'"')) >= 0:
+        show = show[:quote]  # (shown whole: the long part was the value)
+    elif _HEX_SHOW.fullmatch(show):
+        show = show[: show.rfind(b":")] if b":" in show else show[: len(show) // 2 * 2]
+    else:
+        show = _PARTIAL_ENTITY.sub(b"", show)
+    return m[1] + b' show="' + show + b'"' + close
+
+
 def _raw_value(el: ET.Element, size: int | None) -> bytes | None:
     """The bytes an item covers, when PDML gives them (``unmaskedvalue``, else
     ``value`` unless it's a bit field's masked value), else None."""

@@ -618,6 +618,17 @@ matchCount, fraction}`; the end sends `done`, `stopped` (`stop_filter
   tshark's tree with a million items (4 GB for one packet of Wireshark's
   dvb_s2_table_coverage, which was read whole and never answered); past it
   tshark is stopped and a ToolError quotes its "Dissector bug" warning.
+  A large decoded body is one huge field line (its hex in `show` and
+  `value`, 5 characters a byte, and again in `data` and `data.data`: a
+  14 MiB gzip body made a 73 MB line, "too large to show"), so a line past
+  `MAX_PDML_LINE` (4 MB) arrives as a `tshark.LongLine` (`stream_lines
+max_line`: its first bytes, `length` and `tail`) and
+  `pdml.shortened_field` keeps the field's attributes and the start of its
+  `show` (whole hex bytes, no cut entity), no `value`, closed as it was;
+  `_bounded_pdml(long_fields)` lets HTTP Exchange keep `http.file_data` up
+  to its `MAX_BODY_BYTES` (and raises the total by twice that). `_lines`
+  collects a line's pieces in a list: adding each chunk to the line so far
+  took minutes over http_xpress_blocks' 168 MB line.
   **Two-pass details**
   (`packet_detail {twoPass: true}`): the webview asks for them when the
   capture is complete (not indexing or capturing) and has at most
@@ -3225,7 +3236,10 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   on `dev` then found `http_xpress_blocks`' response body (32 MiB once
   tshark decompresses it) failing "http body shape": `http_body` cuts at
   `MAX_BODY_BYTES` (16 MiB) and says `truncated`, which the check ignored
-  (`body_shape_ok`).
+  (`body_shape_ok`). Its Linux job (tshark 4.6.4) also timed out on that
+  capture's packet 5 detail with the backend at 96% CPU: the 32 MiB body
+  is one 168 MB PDML line, which `_lines` built quadratically (see
+  _Detail_: now linear, and such lines are cut).
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage
