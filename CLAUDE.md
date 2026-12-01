@@ -1690,7 +1690,11 @@ fields -e frame.number` gives progress when filtering; without a filter
   frame set means several `-Y frame.number in {…}` passes, which
   `export.DissectionWriter` joins: text concatenated, PDML with one header and
   one `</pdml>`, JSON as one array (a held-back last line becomes `  },` when
-  another pass's first object `  {` follows). Every export command takes
+  another pass's first object `  {` follows; what a dissector prints to
+  stdout between packets, tshark 4.6's RDP's "(84) looks like we have…",
+  is left out of JSON, where it followed a `  }` and broke the file, and of
+  PDML between packets: Wireshark's own export writes to a file, where it
+  can't go). Every export command takes
   `ExportArgs` (`{dest, scope, format, bytes, source}`; scopes and formats by
   id: displayed/all/selected/marked, pcapng/pcap, csv/json, text/pdml/json)
   that answer its questions, and then shows no notification (smoke test); so
@@ -3127,10 +3131,13 @@ false` the open capture's slot is free, so `files` holds up to 101. The
   4.2.2 passes them): overview protocol rows whose filter matches fewer
   packets than the card counts under 4.6 (`_ws.malformed` in
   `dpnss`/`epl`/`nfapi_coverage`: card 3/3/10, filter 2/0/4; `data` in
-  `meta_coverage` passed on a Mac rerun); since the overview's own
-  `_ws.malformed` row is tshark disagreeing with itself, the harness counts
-  it as a note (`overview_row_status`, `MALFORMED_NOTE`), so a red weekly
-  run means something new. Run on a Mac (tshark 4.6) later: `moldudp_coverage` only
+  `meta_coverage` passed on a Mac rerun); since that is tshark disagreeing
+  with itself, the harness counts such a row as a note when tshark's own
+  protocol hierarchy, run apart (`hierarchy_count`, `phs_count`: summed as
+  the overview sums), counts what the card does (`overview_row_status`,
+  `HIERARCHY_NOTE`; it was `_ws.malformed` only until `data` and
+  `_ws.dissector_bug` showed up the same way), so a red weekly run means
+  something new. Run on a Mac (tshark 4.6) later: `moldudp_coverage` only
   notes (killed tools, a busy tshark); `m3ua_coverage`'s first data segment
   reuses the SYN's sequence number, whose byte a receiver and the replay
   planner drop and 4.2's Follow dropped too, while 4.6's Follow keeps it,
@@ -3197,6 +3204,24 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   saves the capture, so the replay (`float()`) dropped the packet its
   pcapng copy kept; `navigation.parse_ns` reads that form as tshark saves
   it, and the replay (`replay._seconds`) and `overview.nanoseconds` use it.
+  The same runs: Linux's runners moved to Ubuntu 26.04 and tshark 4.6.4
+  (a container of `ubuntu:resolute` reproduces them: Docker is on the
+  session machine, started with `dockerd`). tshark 4.6's RDP dissector
+  prints to stdout ("(84) looks like we have a non completed packet...",
+  `drdynvc_coverage`), which the harness's own tshark counts took as 2 HTTP
+  requests and 2 TLS connections (the backend's 0 were right): they count
+  lines of fields only now (`http_request_messages` asks `frame.number`
+  first, `tls_connections` and `replayable` want numbers). In a JSON
+  dissection export that text followed a packet's `  }` and made the file
+  unreadable; `DissectionWriter` leaves it out of JSON and PDML (see
+  _Export_). `meta_coverage`'s `data` and `geonw_stale_sec_tvb`'s
+  `_ws.dissector_bug` rows: see above. `rtcp_coverage`'s replay was cut
+  short by MemoryWatch's kill, so it sent 4,923 of 70,955 bytes and the
+  two-capture checks compared against that: the replay logs "x was only
+  partly replayed (N packets read): tshark was killed…" in a progress
+  report, which the harness now keeps (`Server.call` joins progress `log`
+  lines into the result's), and `replay_cut_short` makes such a replay,
+  and a two-capture one, a note with no baseline.
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage

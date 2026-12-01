@@ -212,6 +212,7 @@ class Server:
         self._replies: dict[int, queue.Queue[dict[str, Any]]] = {}
         self._lock = threading.Lock()
         self.notifications: queue.Queue[dict[str, Any]] = queue.Queue()
+        self._logs: dict[Any, list[dict[str, Any]]] = {}  # request id → progress log lines
         self.stderr: list[str] = []
         self.bad_output: list[str] = []
         threading.Thread(target=self._read_out, daemon=True).start()
@@ -230,7 +231,12 @@ class Server:
                     box = self._replies.get(msg["id"])
                 if box is not None:
                     box.put(msg)
-            elif msg.get("method") != "progress":
+            elif msg.get("method") == "progress":
+                params = msg.get("params") or {}
+                if params.get("log"):  # (the replay's, joined to its result's in call())
+                    with self._lock:
+                        self._logs.setdefault(params.get("requestId"), []).extend(params["log"])
+            else:
                 self.notifications.put(msg)
 
     def _read_err(self) -> None:
@@ -284,10 +290,15 @@ class Server:
         finally:
             with self._lock:
                 self._replies.pop(rid, None)
+                logged = self._logs.pop(rid, [])
         if "error" in msg:
             err = msg["error"]
             raise RpcError(err.get("code", 0), err.get("message", ""), err.get("data"))
-        return msg["result"]
+        result = msg["result"]
+        if logged and isinstance(result, dict) and "log" in result:
+            # The replay sends its log with each progress report: all of it.
+            result["log"] = logged + (result["log"] or [])
+        return result
 
     def wait_for(self, method: str, event: set[str], timeout: float) -> dict[str, Any]:
         deadline = time.monotonic() + timeout
@@ -975,35 +986,82 @@ def _overview(run: Run, frames: int) -> None:
             if got is None:
                 continue
             kind = "exact" if card in exact else "at least" if card in at_least else "some"
-            status = overview_row_status(kind, item["filter"], got, item["count"])
+            own = None
+            if kind == "at least" and got < item["count"]:
+                own = hierarchy_count(run.report.capture, item["filter"])
+            status = overview_row_status(kind, got, item["count"], own)
             detail = f"{item['filter']} matches {got}, the card counts {item['count']}"
             if status == "note":
-                detail += f" ({MALFORMED_NOTE})"
+                detail += f" ({HIERARCHY_NOTE})"
             run.report.steps.append(
                 Step("overview row filter", status, 0.0, "" if status == "ok" else detail)
             )
 
 
-MALFORMED_NOTE = "tshark 4.6's protocol hierarchy counts malformed layers its filter doesn't match"
+HIERARCHY_NOTE = "tshark's own protocol hierarchy counts that too: its filter disagrees with it"
 
 
-def overview_row_status(kind: str, flt: str, got: int, count: int) -> str:
+def overview_row_status(kind: str, got: int, count: int, hierarchy: int | None = None) -> str:
     """How an overview row's filter compares with the card's count: ``exact``
     rows match it, protocol rows (``at least``) match at least it, the rest
-    match something. tshark 4.6's protocol hierarchy (macOS CI) counts
-    ``_ws.malformed`` in packets its own ``_ws.malformed`` filter doesn't
-    match (dpnss/epl/nfapi_coverage: card 3/3/10, filter 2/0/4; 4.2.2 agrees
-    with itself), so that row matching fewer is a note: tshark's own
-    disagreement, kept visible without failing the run."""
+    match something. A protocol row matching fewer is a note when tshark's
+    own protocol hierarchy, run apart (``hierarchy``, :func:`hierarchy_count`),
+    counts what the card does: tshark dissecting a packet one way while it
+    builds the hierarchy and another for the filter, not our counting. Seen
+    with tshark 4.6: ``_ws.malformed`` (dpnss/epl/nfapi_coverage: card
+    3/3/10, filter 2/0/4), ``_ws.dissector_bug`` (geonw_stale_sec_tvb) and
+    ``data`` (meta_coverage: frames 8 to 11 are atm:eth:data in the
+    hierarchy and atm:gprs-ns:bssgp under ``-Y data``); 4.2.2 agrees
+    with itself."""
     if kind == "exact":
         ok = got == count
     elif kind == "at least":
         ok = got >= count
-        if not ok and flt == "_ws.malformed":
+        if not ok and hierarchy == count:
             return "note"
     else:
         ok = got >= 1
     return "ok" if ok else "problem"
+
+
+_PHS_ROW = re.compile(r"( *)(\S+)\s+frames:(\d+)")
+
+
+def hierarchy_count(capture: str, name: str) -> int | None:
+    """Packets tshark's own protocol hierarchy (``-z io,phs``) counts for a
+    protocol, as the overview adds them up: every row of that name, but not
+    one nested inside another of the same name."""
+    try:
+        out = subprocess.run(
+            ["tshark", "-n", "-q", "-r", capture, "-z", "io,phs"],  # noqa: S607
+            capture_output=True,
+            timeout=300,
+            check=False,
+            text=True,
+            errors="replace",
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return phs_count(out, name)
+
+
+def phs_count(report: str, name: str) -> int | None:
+    """:func:`hierarchy_count` over a report's text; None without a report."""
+    if "Protocol Hierarchy Statistics" not in report:
+        return None
+    total = 0
+    path: list[tuple[int, str]] = []  # (indentation, name) of the rows above
+    for line in report.split("\n"):
+        row = _PHS_ROW.match(line)
+        if not row:
+            continue
+        depth = len(row[1])
+        while path and path[-1][0] >= depth:
+            path.pop()
+        if row[2] == name and all(above != name for _, above in path):
+            total += int(row[3])
+        path.append((depth, row[2]))
+    return total
 
 
 def _sessions(run: Run) -> None:
@@ -1092,11 +1150,17 @@ def http_request_messages(capture: str) -> int | None:
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return sum(len([m for m in line.split("\x1e") if m]) for line in out.split("\n"))
+    # (lines of fields only: tshark 4.6's RDP dissector prints "(84) looks like we
+    # have a non completed packet..." to stdout, which counted as requests)
+    return sum(
+        len([m for m in methods.split("\x1e") if m])
+        for number, _, methods in (line.partition("\t") for line in out.split("\n"))
+        if number.isdigit()
+    )
 
 
 HTTP_REQUEST_ARGS = (
-    "-Y", "http.request", "-T", "fields", "-e", "http.request.method",
+    "-Y", "http.request", "-T", "fields", "-e", "frame.number", "-e", "http.request.method",
     "-E", "occurrence=a", "-E", "aggregator=\x1e",
 )  # fmt: skip
 TLS_HELLO_ARGS = (
@@ -1122,7 +1186,7 @@ def tls_connections(capture: str) -> int | None:
     for line in out.split("\n"):
         tcp, _, quic = line.partition("\t")
         tcp, quic = tcp.split(",")[0], quic.split(",")[0]
-        if tcp or quic:
+        if tcp.isdigit() or quic.isdigit():  # (not what a dissector printed, as above)
             keys.add(f"tcp {tcp}" if tcp else f"quic {quic}")
     return len(keys)
 
@@ -1447,6 +1511,12 @@ def _replay(run: Run, path: Path) -> Baseline | None:
         sink.close()
     if res is None:
         return None
+    cut = replay_cut_short(res.get("log") or [])
+    if cut:
+        # tshark crashed or was killed (MemoryWatch) partway: what it read
+        # before was sent, so nothing below can add up. Its failure, not ours.
+        run.report.steps.append(Step("replay", "note", 0.0, cut))
+        return None
     sent = {t["key"]: t for t in res.get("targets") or []}
     planned = sum(t["bytes"] for t in targets)
     errors = [f"{k}: {e}" for k, t in sent.items() for e in t.get("errors") or []]
@@ -1535,6 +1605,18 @@ def _replay(run: Run, path: Path) -> Baseline | None:
     )
 
 
+def replay_cut_short(log: list[dict[str, Any]]) -> str:
+    """The replay log's line saying a capture was only partly replayed
+    because tshark crashed or was killed while reading it (rtcp_coverage:
+    4,923 of 70,955 bytes, after MemoryWatch killed tshark), else ``""``."""
+    for line in log:
+        text = str(line.get("text", ""))
+        _, sep, why = text.partition(" packets read): ")
+        if sep and "was only partly replayed" in text and _tsharks_own(why):
+            return text[:300]
+    return ""
+
+
 def scope_copy(path: Path, work: Path) -> Path | None:
     """The packets a replay check reads (REPLAY_SCOPE) as a capture of their
     own, written by tshark; None when it can't write them as pcapng."""
@@ -1560,7 +1642,7 @@ def replayable(path: Path, flt: str) -> int | None:
         out = subprocess.run(args, capture_output=True, timeout=600, check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return len(out.split())
+    return sum(word.isdigit() for word in out.split())  # (not what a dissector printed)
 
 
 def _replay_several(run: Run, path: Path, base: Baseline) -> None:
@@ -1637,6 +1719,10 @@ def _replay_several(run: Run, path: Path, base: Baseline) -> None:
         finally:
             sink.close()
         if res is None:
+            continue
+        cut = replay_cut_short(res.get("log") or [])
+        if cut:  # (tshark's failure, as in _replay)
+            run.report.steps.append(Step(name, "note", 0.0, cut))
             continue
         played = [s["name"] for s in res.get("sources") or []]
         if order == "sequence":

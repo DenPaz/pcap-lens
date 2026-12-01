@@ -13,6 +13,9 @@ commit) that made it. The format follows
   second or more (a damaged capture), and the overview's timeline put it at
   the start; both now read it as tshark does when it saves the packet.
   [a508b90]
+- Export Packet Dissections as JSON wrote a file that couldn't be read when a
+  dissector printed to tshark's output (tshark 4.6's RDP); JSON and PDML
+  exports leave that text out.
 
 [a508b90]: https://github.com/DenPaz/pcap-lens/commit/a508b90
 
