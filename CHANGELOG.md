@@ -7,6 +7,8 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.39.0 — 2026-12-01
+
 ### Fixed
 
 - The flow graph drew every packet's row at once and scrolled the whole
