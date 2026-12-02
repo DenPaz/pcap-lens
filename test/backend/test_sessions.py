@@ -282,3 +282,46 @@ def test_http_body_decoded(service: PcapService) -> None:
     _open(service, "objects.pcap")
     body = bytes.fromhex(service.http_body({"frame": 10}, RequestContext())["hex"])
     assert body.startswith(b"report line 0\n")
+
+
+@pytest.mark.tshark
+def test_a_large_decoded_body_keeps_its_packet_s_details(
+    service: PcapService, tmp_path: Path
+) -> None:
+    """A response whose gzip body decodes to 14 MiB: tshark writes it as one
+    PDML line of 73 MB (its hex twice), past the 64 MB a packet's details may
+    take, so the details and the HTTP exchange were "too large to show"
+    (tshark 4.6 decodes http_xpress_blocks' 32 MiB the same way)."""
+    import gzip  # noqa: PLC0415
+
+    from scapy.all import wrpcap  # noqa: PLC0415
+
+    size = 14 << 20
+    body = gzip.compress(bytes(size))
+    s = generate._TcpSession("192.168.1.10", "192.0.2.80", 50000, 80)
+    s.handshake()
+    s.client_send(b"GET /big HTTP/1.1\r\nHost: example.com\r\n\r\n")
+    s.server_send(
+        b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n"
+        + f"Content-Length: {len(body)}\r\n\r\n".encode()
+        + body
+    )
+    path = tmp_path / "big-body.pcap"
+    wrpcap(str(path), generate._stamp(s.packets))
+    service.open({"path": str(path)}, RequestContext())
+    detail = service.packet_detail({"number": 6}, RequestContext())  # (5: the ACK)
+
+    def find(nodes: list[dict[str, Any]]) -> dict[str, Any] | None:
+        for n in nodes:
+            if n.get("name") == "http.file_data":
+                return n
+            if (hit := find(n.get("children", []))) is not None:
+                return hit
+        return None
+
+    field = find(detail["tree"])
+    assert field is not None and str(size) in field["label"]
+    assert len(field["show"]) < 5 << 20 and "value" not in field
+    x = service.http_exchange({"request": 4, "response": 6}, RequestContext())
+    assert x["response"]["bodySize"] == size and x["response"]["truncated"] is False
+    assert len(x["response"]["body"]) == 2 * size and x["response"]["decoded"] is True

@@ -271,6 +271,31 @@ def test_stream_lines_keeps_the_exit_code() -> None:
     assert lines == [b"x" * 70000, b"", b"last"]
 
 
+def test_a_long_line_costs_its_length_not_its_square(monkeypatch: pytest.MonkeyPatch) -> None:
+    """tshark 4.6 writes a 32 MiB decoded HTTP body as one 168 MB PDML line
+    (http_xpress_blocks): adding each chunk to the line so far copied it
+    again every time, and the detail never came (the backend at 96% CPU)."""
+    import time  # noqa: PLC0415
+
+    chunks = [b"x" * 1000] * 40_000 + [b"\n", b"short\n"]
+    monkeypatch.setattr(ts, "_chunks", lambda _proc, _token: iter(chunks))
+    start = time.monotonic()
+    lines = list(ts._lines(None, CancelToken()))  # type: ignore[arg-type]
+    assert time.monotonic() - start < 5
+    assert [len(line) for line in lines] == [40_000_000, 5]
+
+
+def test_a_line_past_max_line_keeps_its_start_and_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    chunks = [b'<field show="', b"ab:" * 100, b'cd"/>\r\n', b"\nnext\n", b"tail"]
+    monkeypatch.setattr(ts, "_chunks", lambda _proc, _token: iter(chunks))
+    monkeypatch.setattr(ts, "_exited_cleanly", lambda _proc, _token: True)
+    lines = list(ts._lines(None, CancelToken(), max_line=40))  # type: ignore[arg-type]
+    long, *rest = lines
+    assert isinstance(long, ts.LongLine) and long == (b'<field show="' + b"ab:" * 100)[:40]
+    assert long.length == 13 + 300 + 6 and long.tail.endswith(b'ab:cd"/>')
+    assert rest == [b"", b"next", b"tail"] and not any(isinstance(r, ts.LongLine) for r in rest)
+
+
 def test_stream_lines_drops_the_cut_line_of_a_crashed_child() -> None:
     # tshark crashing mid-line (Wireshark's pfcp_coverage under 4.6) left "48" of
     # "488\t...": the cut line isn't a row, and the failure is the exit code.

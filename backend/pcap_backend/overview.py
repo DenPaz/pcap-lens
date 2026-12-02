@@ -23,6 +23,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from .filterhelp import _quote
+from .navigation import parse_ns
 from .sessions import AGGREGATOR, DNS_RCODES, _first, _int, dns_type, tls_version
 from .stats import _address_filter, parse_protocol_hierarchy
 
@@ -63,15 +64,13 @@ _NS = 1_000_000_000
 def nanoseconds(text: str) -> int:
     """tshark's decimal seconds (``frame.time_relative``) as integer
     nanoseconds, without going through a float; 0 when unreadable."""
-    text = text.strip()
-    sign = -1 if text.startswith("-") else 1
-    whole, _, frac = text.lstrip("+-").partition(".")
-    if not whole.isdigit() or (frac and not frac.isdigit()):
-        try:
-            return round(float(text) * _NS)
-        except ValueError:
-            return 0
-    return sign * (int(whole) * _NS + int((frac + "000000000")[:9]))
+    ns = parse_ns(text)
+    if ns is not None:
+        return ns
+    try:
+        return round(float(text) * _NS)
+    except ValueError:
+        return 0
 
 
 def _true(cell: str) -> bool:

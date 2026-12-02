@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from pcap_backend.pcap_service import PcapService
-from pcap_backend.pdml import PdmlError, parse_hexdump, parse_pdml
+from pcap_backend.pdml import PdmlError, parse_hexdump, parse_pdml, shortened_field
 from pcap_backend.protocol import RequestContext
 
 PDML = b"""<?xml version="1.0" encoding="utf-8"?>
@@ -328,3 +328,39 @@ def test_parse_pdml_bit_fields_break_a_tie() -> None:
     tree = parse_pdml(pdml, 3, sources)
     assert (_find(tree, "pps")["src"], _find(tree, "pps")["pos"]) == (1, 0)
     assert {_find(tree, n)["src"] for n in ("pps.id", "pps.flag", "pps.qp")} == {2}
+
+
+def test_a_field_line_too_long_keeps_its_attributes_and_the_start_of_show() -> None:
+    """A large decoded body is one PDML line of hundreds of MB; what was kept
+    of it becomes a field with its label and the start of ``show``."""
+    head = (
+        b'    <field name="http.file_data" showname="File Data: 33554432 bytes" size="33554432"'
+        b' pos="0" show="00:01:02:0'
+    )
+    line = shortened_field(head, b'aabbcc"/>')
+    assert line == (
+        b'    <field name="http.file_data" showname="File Data: 33554432 bytes" size="33554432"'
+        b' pos="0" show="00:01:02"/>'
+    )
+    node = parse_pdml(b"<pdml><packet><proto name='http'>" + line + b"</proto></packet></pdml>")
+    field = node[0]["children"][0]
+    assert field["label"] == "File Data: 33554432 bytes" and field["show"] == "00:01:02"
+    assert "value" not in field
+    # Text cut in an entity; a field with children stays open; the value was the long part.
+    assert shortened_field(b'<field name="x" show="a &amp; b &am', b'">') == (
+        b'<field name="x" show="a &amp; b ">'
+    )
+    assert shortened_field(b'<field name="y" show="ok" value="0102', b'03"/>') == (
+        b'<field name="y" show="ok"/>'
+    )
+    # Text cut inside a multibyte character keeps the whole ones (Codex review
+    # of the 0.39.1 PR: the cut bytes weren't UTF-8, and the PDML didn't parse).
+    for cut in (1, 2, 3):
+        head = '<field name="t" showname="Text" show="aé€😀'.encode()[:-cut]
+        line = shortened_field(head, b'"/>')
+        assert line == '<field name="t" showname="Text" show="aé€"/>'.encode(), cut
+        assert parse_pdml(b"<pdml><packet><proto name='p'>" + line + b"</proto></packet></pdml>")
+    # tshark's "data" holding a body has its value first, and children.
+    assert shortened_field(b'<field name="data" value="0000', b'0000">') == b'<field name="data">'
+    # Not a field holding a value: the caller counts it as too large.
+    assert shortened_field(b'<proto name="loop" showname="' + b"x" * 50, b">") is None

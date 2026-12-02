@@ -167,15 +167,25 @@ def exclusion_filter(frames: Iterable[int]) -> str:
     return f"!({' || '.join(terms)})" if terms else ""
 
 
+# A record whose nanoseconds field is a second or more (a damaged or hand-made
+# capture): tshark prints the field as it is, ``13.(1500000000 nanoseconds)``,
+# and in ``frame.time_epoch`` cut short, ``1700000013.(1500000000 nanosec``.
+_BAD_NS = re.compile(r"(\d+)\.\((\d+) nanosec")
+
+
 def parse_ns(text: str) -> int | None:
-    """``"1700000000.123456789"`` → nanoseconds (exact; no float rounding)."""
+    """``"1700000000.123456789"`` → nanoseconds (exact; no float rounding).
+    tshark's ``"S.(N nanoseconds)"`` for a nanoseconds field of a second or
+    more is S seconds plus N nanoseconds, the time tshark itself writes when
+    it saves the packet."""
     s = text.strip().split(",")[0]
     if not s:
         return None
     sign = -1 if s.startswith("-") else 1
     whole, _, frac = s.lstrip("+-").partition(".")
     if not whole.isdigit() or (frac and not frac.isdigit()):
-        return None
+        bad = _BAD_NS.match(s.lstrip("+-"))
+        return sign * (int(bad[1]) * NS + int(bad[2])) if bad else None
     return sign * (int(whole) * NS + int((frac + "000000000")[:9]))
 
 

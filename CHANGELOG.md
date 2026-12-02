@@ -7,6 +7,27 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.39.1 — 2026-12-02
+
+### Fixed
+
+- Replay to… left out a packet whose timestamp's nanoseconds field holds a
+  second or more (a damaged capture), and the overview's timeline put it at
+  the start; both now read it as tshark does when it saves the packet.
+  [a508b90]
+- Export Packet Dissections as JSON wrote a file that couldn't be read when a
+  dissector printed to tshark's output (tshark 4.6's RDP); JSON and PDML
+  exports leave that text out. [004c357]
+- A packet holding a large decoded HTTP body (about 12 MB or more) said its
+  details were too large to show, and HTTP Exchange the same; the field now
+  shows the start of its value. A 32 MiB body could take minutes first.
+  [9fb6f4f] [932414f]
+
+[a508b90]: https://github.com/DenPaz/pcap-lens/commit/a508b90
+[004c357]: https://github.com/DenPaz/pcap-lens/commit/004c357
+[9fb6f4f]: https://github.com/DenPaz/pcap-lens/commit/9fb6f4f
+[932414f]: https://github.com/DenPaz/pcap-lens/commit/932414f
+
 ## 0.39.0 — 2026-12-01
 
 ### Fixed

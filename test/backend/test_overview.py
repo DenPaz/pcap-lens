@@ -42,6 +42,7 @@ def test_a_packet_on_a_bucket_boundary_goes_in_the_bucket_it_starts() -> None:
     assert overview.nanoseconds("12") == 12 * 10**9
     assert overview.nanoseconds("1e-3") == 1_000_000  # (not tshark's, but read)
     assert overview.nanoseconds("") == 0
+    assert overview.nanoseconds("13.(1499993000 nanoseconds)") == 14_499_993_000
     timeline = overview.Timeline(120)
     timeline.add(overview.nanoseconds("0.043"), 60)
     assert timeline.packets[43] == 1 and sum(timeline.packets) == 1

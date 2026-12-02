@@ -212,6 +212,7 @@ class Server:
         self._replies: dict[int, queue.Queue[dict[str, Any]]] = {}
         self._lock = threading.Lock()
         self.notifications: queue.Queue[dict[str, Any]] = queue.Queue()
+        self._logs: dict[Any, list[dict[str, Any]]] = {}  # request id → progress log lines
         self.stderr: list[str] = []
         self.bad_output: list[str] = []
         threading.Thread(target=self._read_out, daemon=True).start()
@@ -230,7 +231,12 @@ class Server:
                     box = self._replies.get(msg["id"])
                 if box is not None:
                     box.put(msg)
-            elif msg.get("method") != "progress":
+            elif msg.get("method") == "progress":
+                params = msg.get("params") or {}
+                if params.get("log"):  # (the replay's, joined to its result's in call())
+                    with self._lock:
+                        self._logs.setdefault(params.get("requestId"), []).extend(params["log"])
+            else:
                 self.notifications.put(msg)
 
     def _read_err(self) -> None:
@@ -284,10 +290,15 @@ class Server:
         finally:
             with self._lock:
                 self._replies.pop(rid, None)
+                logged = self._logs.pop(rid, [])
         if "error" in msg:
             err = msg["error"]
             raise RpcError(err.get("code", 0), err.get("message", ""), err.get("data"))
-        return msg["result"]
+        result = msg["result"]
+        if logged and isinstance(result, dict) and "log" in result:
+            # The replay sends its log with each progress report: all of it.
+            result["log"] = logged + (result["log"] or [])
+        return result
 
     def wait_for(self, method: str, event: set[str], timeout: float) -> dict[str, Any]:
         deadline = time.monotonic() + timeout
@@ -478,24 +489,32 @@ def busy_summary(reports: list[Report]) -> str | None:
     )
 
 
+def own_tshark(args: list[str], timeout: float = 300) -> str | None:
+    """stdout of a tshark run the harness makes for a check of its own, or
+    None when it says nothing reliable: it failed to start, timed out, or
+    crashed or was killed (MemoryWatch watches these too). A killed pass's
+    output is cut short: rtcp_coverage's datagram list missed 25 that the
+    replay had delivered, and the check called them "not in the capture"."""
+    try:
+        done = subprocess.run(args, capture_output=True, timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if done.returncode < 0:
+        return None
+    return done.stdout.decode("utf-8", "replace")
+
+
 def record_count(path: Path) -> int | None:
     """Records in a capture as tshark reads them (capinfos counts a Sysdig
     file's system-call events as 0 packets); None when tshark can't say: it
     failed to start, timed out, or crashed or was killed (MemoryWatch:
     dvb_s2_table_coverage.pcap.gz's dissector loop), its count cut short."""
-    try:
-        done = subprocess.run(
-            ["tshark", "-n", "-r", str(path), "-T", "fields", "-e", "frame.number"],  # noqa: S607
-            capture_output=True,
-            timeout=300,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
+    out = own_tshark(["tshark", "-n", "-r", str(path), "-T", "fields", "-e", "frame.number"])
+    if out is None:
         return None
     # (Lines of packet numbers only: tshark 4.6 printed 14 more words for
     # drdynvc_coverage's 139 packets, which a count of words took as packets.)
-    numbers = [ln for ln in done.stdout.split(b"\n") if ln.strip().isdigit()]
-    return None if done.returncode < 0 else len(numbers)
+    return sum(1 for ln in out.split("\n") if ln.strip().isdigit())
 
 
 def exercise(path: Path, timeout: float, quick: bool = False) -> Report:
@@ -975,35 +994,74 @@ def _overview(run: Run, frames: int) -> None:
             if got is None:
                 continue
             kind = "exact" if card in exact else "at least" if card in at_least else "some"
-            status = overview_row_status(kind, item["filter"], got, item["count"])
+            own = None
+            if kind == "at least" and got < item["count"]:
+                own = hierarchy_count(run.report.capture, item["filter"])
+            status = overview_row_status(kind, got, item["count"], own)
             detail = f"{item['filter']} matches {got}, the card counts {item['count']}"
             if status == "note":
-                detail += f" ({MALFORMED_NOTE})"
+                detail += f" ({HIERARCHY_NOTE})"
             run.report.steps.append(
                 Step("overview row filter", status, 0.0, "" if status == "ok" else detail)
             )
 
 
-MALFORMED_NOTE = "tshark 4.6's protocol hierarchy counts malformed layers its filter doesn't match"
+HIERARCHY_NOTE = "tshark's own protocol hierarchy counts that too: its filter disagrees with it"
 
 
-def overview_row_status(kind: str, flt: str, got: int, count: int) -> str:
+def overview_row_status(kind: str, got: int, count: int, hierarchy: int | None = None) -> str:
     """How an overview row's filter compares with the card's count: ``exact``
     rows match it, protocol rows (``at least``) match at least it, the rest
-    match something. tshark 4.6's protocol hierarchy (macOS CI) counts
-    ``_ws.malformed`` in packets its own ``_ws.malformed`` filter doesn't
-    match (dpnss/epl/nfapi_coverage: card 3/3/10, filter 2/0/4; 4.2.2 agrees
-    with itself), so that row matching fewer is a note: tshark's own
-    disagreement, kept visible without failing the run."""
+    match something. A protocol row matching fewer is a note when tshark's
+    own protocol hierarchy, run apart (``hierarchy``, :func:`hierarchy_count`),
+    counts what the card does: tshark dissecting a packet one way while it
+    builds the hierarchy and another for the filter, not our counting. Seen
+    with tshark 4.6: ``_ws.malformed`` (dpnss/epl/nfapi_coverage: card
+    3/3/10, filter 2/0/4), ``_ws.dissector_bug`` (geonw_stale_sec_tvb) and
+    ``data`` (meta_coverage: frames 8 to 11 are atm:eth:data in the
+    hierarchy and atm:gprs-ns:bssgp under ``-Y data``); 4.2.2 agrees
+    with itself."""
     if kind == "exact":
         ok = got == count
     elif kind == "at least":
         ok = got >= count
-        if not ok and flt == "_ws.malformed":
+        if not ok and hierarchy == count:
             return "note"
     else:
         ok = got >= 1
     return "ok" if ok else "problem"
+
+
+_PHS_ROW = re.compile(r"( *)(\S+)\s+frames:(\d+)")
+
+
+def hierarchy_count(capture: str, name: str) -> int | None:
+    """Packets tshark's own protocol hierarchy (``-z io,phs``) counts for a
+    protocol, as the overview adds them up: every row of that name, but not
+    one nested inside another of the same name."""
+    out = own_tshark(["tshark", "-n", "-q", "-r", capture, "-z", "io,phs"])
+    if out is None:
+        return None
+    return phs_count(out, name)
+
+
+def phs_count(report: str, name: str) -> int | None:
+    """:func:`hierarchy_count` over a report's text; None without a report."""
+    if "Protocol Hierarchy Statistics" not in report:
+        return None
+    total = 0
+    path: list[tuple[int, str]] = []  # (indentation, name) of the rows above
+    for line in report.split("\n"):
+        row = _PHS_ROW.match(line)
+        if not row:
+            continue
+        depth = len(row[1])
+        while path and path[-1][0] >= depth:
+            path.pop()
+        if row[2] == name and all(above != name for _, above in path):
+            total += int(row[3])
+        path.append((depth, row[2]))
+    return total
 
 
 def _sessions(run: Run) -> None:
@@ -1036,9 +1094,9 @@ def _sessions(run: Run) -> None:
             if body is not None:
                 run.check(
                     "http body shape",
-                    len(body["hex"]) == 2 * body["size"]
-                    and all(ch in "0123456789abcdef" for ch in body["hex"][:2000]),
-                    f"size {body['size']}, {len(body['hex'])} hex digits",
+                    body_shape_ok(body),
+                    f"size {body['size']}, {len(body['hex'])} hex digits"
+                    + (" (truncated)" if body.get("truncated") else ""),
                 )
     dns = run.call("sessions dns", "stats", {"kind": "dns_queries"})
     if dns is not None:
@@ -1079,24 +1137,31 @@ def _sessions(run: Run) -> None:
             )
 
 
+def body_shape_ok(body: dict[str, Any]) -> bool:
+    """An http_body answer: hex digits for ``size`` bytes, or for fewer when
+    it says ``truncated`` (a body past MAX_BODY_BYTES, 16 MiB, comes cut:
+    http_xpress_blocks' decompressed 32 MiB)."""
+    digits, size = len(body["hex"]), body["size"]
+    whole = digits == 2 * size if not body.get("truncated") else 0 < digits < 2 * size
+    return whole and digits % 2 == 0 and all(c in "0123456789abcdef" for c in body["hex"][:2000])
+
+
 def http_request_messages(capture: str) -> int | None:
     """HTTP request messages as tshark reads them (pipelined requests share a packet)."""
-    try:
-        out = subprocess.run(
-            ["tshark", "-n", "-r", capture, *HTTP_REQUEST_ARGS],  # noqa: S607
-            capture_output=True,
-            timeout=300,
-            check=False,
-            text=True,
-            errors="replace",
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired):
+    out = own_tshark(["tshark", "-n", "-r", capture, *HTTP_REQUEST_ARGS])
+    if out is None:
         return None
-    return sum(len([m for m in line.split("\x1e") if m]) for line in out.split("\n"))
+    # (lines of fields only: tshark 4.6's RDP dissector prints "(84) looks like we
+    # have a non completed packet..." to stdout, which counted as requests)
+    return sum(
+        len([m for m in methods.split("\x1e") if m])
+        for number, _, methods in (line.partition("\t") for line in out.split("\n"))
+        if number.isdigit()
+    )
 
 
 HTTP_REQUEST_ARGS = (
-    "-Y", "http.request", "-T", "fields", "-e", "http.request.method",
+    "-Y", "http.request", "-T", "fields", "-e", "frame.number", "-e", "http.request.method",
     "-E", "occurrence=a", "-E", "aggregator=\x1e",
 )  # fmt: skip
 TLS_HELLO_ARGS = (
@@ -1107,22 +1172,14 @@ TLS_HELLO_ARGS = (
 
 def tls_connections(capture: str) -> int | None:
     """TCP streams and QUIC connections with a ClientHello, as tshark reads them."""
-    try:
-        out = subprocess.run(
-            ["tshark", "-n", "-r", capture, *TLS_HELLO_ARGS],  # noqa: S607
-            capture_output=True,
-            timeout=300,
-            check=False,
-            text=True,
-            errors="replace",
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired):
+    out = own_tshark(["tshark", "-n", "-r", capture, *TLS_HELLO_ARGS])
+    if out is None:
         return None
     keys = set()
     for line in out.split("\n"):
         tcp, _, quic = line.partition("\t")
         tcp, quic = tcp.split(",")[0], quic.split(",")[0]
-        if tcp or quic:
+        if tcp.isdigit() or quic.isdigit():  # (not what a dissector printed, as above)
             keys.add(f"tcp {tcp}" if tcp else f"quic {quic}")
     return len(keys)
 
@@ -1305,18 +1362,15 @@ class Sink:
         self._thread.join()
 
 
-def follow_payloads(path: Path) -> list[bytes]:
+def follow_payloads(path: Path) -> list[bytes] | None:
     """What tshark's Follow says each direction of the first REPLAY_STREAMS
-    TCP streams carried."""
+    TCP streams carried (None: see own_tshark)."""
     args = ["tshark", "-n", "-q", "-r", str(path)]
     for i in range(REPLAY_STREAMS):
         args += ["-z", f"follow,tcp,raw,{i}"]
-    try:
-        out = subprocess.run(
-            args, capture_output=True, timeout=600, check=False, text=True, errors="replace"
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return []
+    out = own_tshark(args, timeout=600)
+    if out is None:
+        return None
     sides: list[bytearray] = []
     found: list[bytearray] = []
     for line in out.split("\n"):
@@ -1333,7 +1387,7 @@ def follow_payloads(path: Path) -> list[bytes]:
     return [bytes(t) for t in found if t]
 
 
-def segment_payloads(path: Path) -> tuple[list[bytes], list[bytes]]:
+def segment_payloads(path: Path) -> tuple[list[bytes], list[bytes]] | None:
     """Each direction of the first REPLAY_STREAMS TCP streams as its
     segments' payloads in sequence order, every byte once (the first copy;
     a packet cut by the snapshot length gives the bytes captured), from its
@@ -1367,12 +1421,9 @@ def segment_payloads(path: Path) -> tuple[list[bytes], list[bytes]]:
         "tcp.flags.syn",
     ):
         args += ["-e", name]
-    try:
-        out = subprocess.run(
-            args, capture_output=True, timeout=600, check=False, text=True, errors="replace"
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return [], []
+    out = own_tshark(args, timeout=600)
+    if out is None:
+        return None  # (see own_tshark)
     sides: dict[tuple[str, ...], dict[int, bytes]] = {}
     starts: dict[tuple[str, ...], int] = {}  # the first SYN's sequence number + 1
     udp: list[bytes] = []
@@ -1447,6 +1498,12 @@ def _replay(run: Run, path: Path) -> Baseline | None:
         sink.close()
     if res is None:
         return None
+    cut = replay_cut_short(res.get("log") or [])
+    if cut:
+        # tshark crashed or was killed (MemoryWatch) partway: what it read
+        # before was sent, so nothing below can add up. Its failure, not ours.
+        run.report.steps.append(Step("replay", "note", 0.0, cut))
+        return None
     sent = {t["key"]: t for t in res.get("targets") or []}
     planned = sum(t["bytes"] for t in targets)
     errors = [f"{k}: {e}" for k, t in sent.items() for e in t.get("errors") or []]
@@ -1480,8 +1537,42 @@ def _replay(run: Run, path: Path) -> Baseline | None:
             tcp_got == tcp_sent,
             f"{tcp_got} bytes arrived, {tcp_sent} sent",
         )
+    datagrams = sum(t["datagrams"] for t in sent.values())
+    run.check(
+        "replay udp received",
+        len(sink.datagrams) == datagrams,
+        f"{len(sink.datagrams)} datagrams arrived, {datagrams} sent",
+    )
+    _compare_contents(run, path, sink)
+    clean = (
+        not errors
+        and not any(sink.reset)
+        and tcp_got == tcp_sent
+        and len(sink.datagrams) == datagrams
+    )
+    if not clean:
+        return None
+    return Baseline(
+        {t["key"]: t for t in targets},
+        sum(t["bytes"] for t in sent.values()),
+        Counter(bytes(c) for c in sink.connections),
+        Counter(sink.datagrams),
+    )
+
+
+def _compare_contents(run: Run, path: Path, sink: Sink) -> None:
+    """What the replay delivered against what tshark reads in the capture:
+    each connection against Follow TCP Stream's directions (else the
+    segments' payloads in sequence order), each datagram against
+    ``udp.payload``. A note when the check's own tshark pass crashed or was
+    killed (own_tshark): there is nothing to compare with then."""
     tcp = follow_payloads(path)
-    segments, udp = segment_payloads(path)
+    payloads = segment_payloads(path)
+    if tcp is None or payloads is None:
+        why = "tshark's own pass for the comparison crashed or was killed"
+        run.report.steps.append(Step("replay contents", "note", 0.0, why))
+        return
+    segments, udp = payloads
 
     def matches(i: int, sides: list[bytes]) -> bool:
         c = sink.connections[i]
@@ -1509,30 +1600,22 @@ def _replay(run: Run, path: Path) -> Baseline | None:
         f"{len(wrong)} of {len(sink.connections)} connections differ from every Follow direction"
         f" and the segments' payloads, e.g. {len(first)} bytes {first[:24].hex()}",
     )
-    datagrams = sum(t["datagrams"] for t in sent.values())
-    run.check(
-        "replay udp received",
-        len(sink.datagrams) == datagrams,
-        f"{len(sink.datagrams)} datagrams arrived, {datagrams} sent",
-    )
     pool = Counter(udp)
     pool.subtract(d for d in sink.datagrams if d)  # (an empty one has no udp.payload)
     extra = -sum(n for n in pool.values() if n < 0)
     run.check("replay udp = payloads", not extra, f"{extra} datagrams the capture doesn't hold")
-    clean = (
-        not errors
-        and not any(sink.reset)
-        and tcp_got == tcp_sent
-        and len(sink.datagrams) == datagrams
-    )
-    if not clean:
-        return None
-    return Baseline(
-        {t["key"]: t for t in targets},
-        sum(t["bytes"] for t in sent.values()),
-        Counter(bytes(c) for c in sink.connections),
-        Counter(sink.datagrams),
-    )
+
+
+def replay_cut_short(log: list[dict[str, Any]]) -> str:
+    """The replay log's line saying a capture was only partly replayed
+    because tshark crashed or was killed while reading it (rtcp_coverage:
+    4,923 of 70,955 bytes, after MemoryWatch killed tshark), else ``""``."""
+    for line in log:
+        text = str(line.get("text", ""))
+        _, sep, why = text.partition(" packets read): ")
+        if sep and "was only partly replayed" in text and _tsharks_own(why):
+            return text[:300]
+    return ""
 
 
 def scope_copy(path: Path, work: Path) -> Path | None:
@@ -1556,11 +1639,10 @@ def replayable(path: Path, flt: str) -> int | None:
     """How many packets of a capture matching ``flt`` tshark reads as replayable."""
     args = ["tshark", "-n", "-r", str(path), "-Y", f"({flt}) && ({REPLAYED})"]
     args += ["-T", "fields", "-e", "frame.number"]
-    try:
-        out = subprocess.run(args, capture_output=True, timeout=600, check=False).stdout
-    except (OSError, subprocess.TimeoutExpired):
+    out = own_tshark(args, timeout=600)
+    if out is None:
         return None
-    return len(out.split())
+    return sum(word.isdigit() for word in out.split())  # (not what a dissector printed)
 
 
 def _replay_several(run: Run, path: Path, base: Baseline) -> None:
@@ -1637,6 +1719,10 @@ def _replay_several(run: Run, path: Path, base: Baseline) -> None:
         finally:
             sink.close()
         if res is None:
+            continue
+        cut = replay_cut_short(res.get("log") or [])
+        if cut:  # (tshark's failure, as in _replay)
+            run.report.steps.append(Step(name, "note", 0.0, cut))
             continue
         played = [s["name"] for s in res.get("sources") or []]
         if order == "sequence":

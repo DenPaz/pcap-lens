@@ -5,12 +5,15 @@ that need no capture."""
 from __future__ import annotations
 
 import importlib.util
+import io
+import json
 import os
 import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -197,24 +200,160 @@ def test_segments_start_after_the_syn(
         (udp4 + ":gtp:ip:tcp", "2", "10.0.0.1", "", "40003", "9", "ff", "30ff", "0"),
     ]
     out = "".join("\t".join(r) + "\n" for r in rows)
-    done = subprocess.CompletedProcess(["tshark"], 0, out, "")
+    done = subprocess.CompletedProcess(["tshark"], 0, out.encode(), b"")
     monkeypatch.setattr(harness.subprocess, "run", lambda *_a, **_k: done)
     tcp, udp = harness.segment_payloads(tmp_path / "x.pcap")
     assert tcp == [bytes.fromhex("000301aabb"), b"\xcc", b"\xdd"]
     assert udp == [b"\xee", b"\x30\xff"]
 
 
+def test_tshark_counts_skip_what_a_dissector_printed(
+    harness: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """tshark 4.6's RDP dissector prints to stdout (drdynvc_coverage): those
+    lines counted as 2 HTTP requests and 2 TLS connections."""
+    junk = "(84) looks like we have a non completed packet...\nnum=134 error payload too big\n"
+    outputs = {
+        "http.request": junk + "7\tGET\x1ePOST\n9\tGET\n",
+        "tls.handshake.type == 1": junk + "3\t\n3,5\t\n\t2\n",
+        "frame.number": junk + "1\n2\n",
+    }
+
+    def run(args: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
+        out = next(v for k, v in outputs.items() if any(k in a for a in args))
+        return subprocess.CompletedProcess(args, 0, out.encode(), b"")
+
+    monkeypatch.setattr(harness.subprocess, "run", run)
+    assert harness.http_request_messages("x.pcap") == 3
+    assert harness.tls_connections("x.pcap") == 2
+    assert harness.replayable(tmp_path / "x.pcap", "tcp") == 2
+
+
+def test_an_http_body_cut_at_the_limit_has_the_right_shape(harness: ModuleType) -> None:
+    ok = harness.body_shape_ok
+    assert ok({"hex": "abcd", "size": 2, "truncated": False})
+    assert not ok({"hex": "abcd", "size": 3, "truncated": False})
+    # A body past 16 MiB comes cut, saying so (http_xpress_blocks: 32 MiB).
+    assert ok({"hex": "ab" * 8, "size": 16, "truncated": True})
+    assert not ok({"hex": "ab" * 16, "size": 16, "truncated": True}), "cut, yet whole"
+    assert not ok({"hex": "xyz0", "size": 2, "truncated": False})
+
+
+def test_a_check_s_own_tshark_pass_cut_short_says_nothing(
+    harness: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MemoryWatch kills the harness's own tshark passes too: rtcp_coverage's
+    datagram list, cut short, missed 25 the replay had delivered, which the
+    check reported as datagrams the capture doesn't hold."""
+    rows = "eth:ethertype:ip:udp\t\t10.0.0.1\t\t\t\t\tee\t\n"
+    code = [-9]
+
+    def run(args: list[str], **_kw: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(args, code[0], rows.encode(), b"")
+
+    monkeypatch.setattr(harness.subprocess, "run", run)
+    capture = tmp_path / "x.pcap"
+    assert harness.own_tshark(["tshark"]) is None
+    assert harness.segment_payloads(capture) is None
+    assert harness.follow_payloads(capture) is None
+    assert harness.record_count(capture) is None
+    assert harness.replayable(capture, "udp") is None
+    assert harness.hierarchy_count(str(capture), "udp") is None
+    code[0] = 0
+    assert harness.segment_payloads(capture) == ([], [b"\xee"])
+    code[0] = 2  # (tshark's complaint about a capture cut short: its output stands)
+    assert harness.own_tshark(["tshark"]) == rows
+
+
 def test_overview_rows_against_their_filters(harness: ModuleType) -> None:
     status = harness.overview_row_status
-    assert status("exact", "ip.addr == 10.0.0.1", 5, 5) == "ok"
-    assert status("exact", "ip.addr == 10.0.0.1", 6, 5) == "problem"
-    assert status("at least", "udp", 452, 427) == "ok"
-    assert status("at least", "udp", 400, 427) == "problem"
-    assert status("some", 'http.request.method == "GET"', 0, 3) == "problem"
-    assert status("some", 'http.request.method == "GET"', 1, 3) == "ok"
-    # tshark 4.6's hierarchy counts malformed layers its own filter misses: a note.
-    assert status("at least", "_ws.malformed", 0, 3) == "note"
-    assert status("exact", "_ws.malformed", 0, 3) == "problem"
+    assert status("exact", 5, 5) == "ok"
+    assert status("exact", 6, 5) == "problem"
+    assert status("at least", 452, 427) == "ok"
+    assert status("at least", 400, 427) == "problem"
+    assert status("some", 0, 3) == "problem"
+    assert status("some", 1, 3) == "ok"
+    # tshark's own hierarchy counts what the card does, its filter fewer: a note
+    # (tshark 4.6: _ws.malformed, _ws.dissector_bug, meta_coverage's data).
+    assert status("at least", 9, 13, 13) == "note"
+    assert status("at least", 9, 13, 12) == "problem", "the card counts more than tshark"
+    assert status("at least", 9, 13, None) == "problem"
+    assert status("exact", 0, 3, 3) == "problem"
+
+
+def test_counting_a_protocol_in_tshark_s_hierarchy(harness: ModuleType) -> None:
+    report = """
+===================================================================
+Protocol Hierarchy Statistics
+Filter:
+
+frame                                    frames:24 bytes:1611
+  exported_pdu                           frames:24 bytes:1611
+    meta                                 frames:24 bytes:1611
+      eth                                frames:4 bytes:544
+        ip                               frames:4 bytes:544
+          udp                            frames:4 bytes:544
+            data                         frames:4 bytes:544
+      atm                                frames:7 bytes:544
+        data                             frames:2 bytes:144
+        eth                              frames:3 bytes:240
+          data                           frames:3 bytes:240
+            data                         frames:1 bytes:20
+      _ws.dissector_bug                  frames:7 bytes:224
+      data                               frames:4 bytes:229
+===================================================================
+"""
+    # Every row of the name adds up, but not one nested inside another (meta_coverage).
+    assert harness.phs_count(report, "data") == 13
+    assert harness.phs_count(report, "eth") == 7
+    assert harness.phs_count(report, "_ws.dissector_bug") == 7
+    assert harness.phs_count(report, "sctp") == 0
+    assert harness.phs_count("tshark: The file doesn't exist.", "data") is None
+
+
+def test_a_replay_tshark_cut_short_is_tshark_s(harness: ModuleType) -> None:
+    killed = (
+        "rtcp_coverage.pcap.gz was only partly replayed (1,734 packets read): tshark was"
+        " killed (signal 9) while reading this capture."
+    )
+    log = [{"text": "Opened tcp 10.0.0.1:80"}, {"level": "error", "text": killed}]
+    assert harness.replay_cut_short(log) == killed
+    crashed = "x.pcap was only partly replayed (3 packets read): tshark crashed (a segfault)"
+    assert harness.replay_cut_short([{"text": crashed}]) == crashed
+    # Another reason is ours to look at, and a capture tshark can't read isn't cut short.
+    other = "x.pcap was only partly replayed (3 packets read): Not a valid capture"
+    assert harness.replay_cut_short([{"text": other}]) == ""
+    assert harness.replay_cut_short([{"text": "x.pcap can't be read: tshark crashed (x)"}]) == ""
+    assert harness.replay_cut_short([]) == ""
+
+
+def test_a_replay_s_result_holds_the_log_its_progress_reports_sent(
+    harness: ModuleType,
+) -> None:
+    """The "only partly replayed" line usually goes out with a progress
+    report, which the harness otherwise drops."""
+    read, write = os.pipe()
+    with os.fdopen(read, "rb") as out, os.fdopen(write, "wb") as feed:
+        server = object.__new__(harness.Server)
+        server.proc = SimpleNamespace(stdout=out, stdin=io.BytesIO())
+        server._next, server._replies, server._logs = 0, {}, {}
+        server._lock = threading.Lock()
+        server.notifications, server.bad_output = harness.queue.Queue(), []
+        threading.Thread(target=server._read_out, daemon=True).start()
+        messages = [
+            {"method": "progress", "params": {"requestId": 1, "log": [{"text": "cut"}]}},
+            {"method": "progress", "params": {"requestId": 1, "fraction": 0.5}},
+            {"id": 1, "result": {"targets": [], "log": [{"text": "done"}]}},
+        ]
+
+        def answer() -> None:
+            feed.write(b"".join(json.dumps(m).encode() + b"\n" for m in messages))
+            feed.flush()
+
+        threading.Timer(0.2, answer).start()
+        result = server.call("replay", {}, 5.0)
+    assert [line["text"] for line in result["log"]] == ["cut", "done"]
+    assert server._logs == {}
 
 
 def test_a_timeout_names_what_it_waited_on(harness: ModuleType) -> None:

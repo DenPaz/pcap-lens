@@ -627,7 +627,9 @@ class StatisticsMixin(DissectionMixin):
         argv = f.tshark.argv(
             "-c", str(max(frames)), "-Y", select, "-T", "pdml", capture=str(f.path)
         )  # fmt: skip
-        res = _bounded_pdml(argv, max(frames), ctx)
+        # (A body's "show" is 3 characters a byte: room for the MAX_BODY_BYTES shown.)
+        body = {b"http.file_data": 3 * MAX_BODY_BYTES + (1 << 16)}
+        res = _bounded_pdml(argv, max(frames), ctx, long_fields=body)
         if broke(res.returncode, res.stderr, bool(res.stdout.strip())):
             raise f.tshark.error(res.stderr, res.returncode, "tshark failed")
         try:

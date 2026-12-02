@@ -208,6 +208,12 @@ class DissectionWriter:
     a comma joins the last object of one pass to the first of the next. Feed
     each pass's lines (without line breaks) to :meth:`line`, calling
     :meth:`next_pass` before each pass and :meth:`close` at the end.
+
+    A dissector that prints to stdout (tshark 4.6's RDP: "(84) looks like we
+    have a non completed packet...") puts its text between two packets, in
+    JSON after the previous packet's ``  }``, which made the file unreadable;
+    PDML and JSON leave it out (Wireshark's own export writes to a file, where
+    such text can't go). Text can't tell it from a packet's, so it stays.
     """
 
     def __init__(self, fmt: str, out: BinaryIO) -> None:
@@ -217,6 +223,8 @@ class DissectionWriter:
         self.out = out
         self.passes = 0
         self._in_header = False
+        self._between = False  # PDML: after a packet, before the next (attribute values
+        # hold raw line breaks, so only there is a line not starting with "<" not PDML)
         self._held: bytes | None = None  # JSON: the last line, until we know what follows
         if fmt == "json":
             out.write(b"[\n")
@@ -234,12 +242,18 @@ class DissectionWriter:
             if self._in_header:  # later passes: skip up to and including <pdml ...>
                 self._in_header = not line.startswith(b"<pdml")
                 return False
-            if line == b"</pdml>":
-                return False
+            if line == b"</pdml>" or (self._between and line and not line.startswith(b"<")):
+                return False  # (between packets: a dissector printed it, see above)
             self.out.write(line + b"\n")
+            if line in (b"<packet>", b"</packet>"):
+                self._between = line == b"</packet>"
             return line == b"<packet>"
         if line in (b"[", b"]", b"[]"):
             return False
+        if line.startswith(b"  }") and line[3:] not in (b"", b","):
+            line = b"  }"  # what a dissector printed while the next packet was dissected
+        elif not line.startswith(b" ") and line != b",":
+            return False  # the same, at the start of a line
         start = line == b"  {"
         if start and self._held == b"  }":
             self._held = b"  },"  # the previous pass's last packet

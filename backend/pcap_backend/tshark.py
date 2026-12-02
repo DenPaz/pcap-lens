@@ -599,6 +599,7 @@ def stream_lines(
     token: CancelToken | None = None,
     env: Mapping[str, str] | None = None,
     stdin: int | None = None,
+    max_line: int | None = None,
 ) -> Generator[bytes]:
     """Yield stdout lines (with trailing newline stripped) as the process runs.
 
@@ -606,6 +607,8 @@ def stream_lines(
     Closing the generator early kills the process. ``env`` replaces the
     environment when given. ``stdin`` is a file descriptor the child reads
     (e.g. a live capture's pipe); it is closed here once the child has it.
+    A line longer than ``max_line`` bytes comes as a :class:`LongLine`
+    holding its start only.
     """
     token = token or CancelToken()
     try:
@@ -616,7 +619,7 @@ def stream_lines(
     PROCESSES.add(proc)
     collector = _StderrCollector(proc)
     collector.start()
-    lines = _lines(proc, token)
+    lines = _lines(proc, token, max_line)
     try:
         token.register(proc)
         for line in lines:
@@ -638,26 +641,77 @@ def stream_lines(
         raise CancelledError("request cancelled")
 
 
-def _lines(proc: subprocess.Popen[bytes], token: CancelToken) -> Generator[bytes]:
+class LongLine(bytes):
+    """A line longer than ``stream_lines``' ``max_line``: its first
+    ``max_line`` bytes, with its whole ``length`` and its last bytes
+    (``tail``). A PDML field holding a large decoded body is one such line
+    (a 32 MiB HTTP body: 168 MB of hex in ``show`` and ``value``)."""
+
+    length: int
+    tail: bytes
+
+
+TAIL_BYTES = 64
+
+
+def _lines(
+    proc: subprocess.Popen[bytes], token: CancelToken, max_line: int | None = None
+) -> Generator[bytes]:
     """stdout lines without the line break; stops early once ``token`` is cancelled.
 
     A last line without its line break is passed on only when the child exits
     with 0: a tshark that crashed mid-line (Wireshark's pfcp_coverage under
     4.6) left "48" of "488\t…", which the index pass read as packet 48.
+    A line's pieces are kept in a list until its end comes: adding each chunk
+    to the line so far copied it again every time, which took minutes over a
+    168 MB line (http_xpress_blocks' PDML under tshark 4.6).
     """
 
     # (Windows: a child's text-mode stdout writes "\r\n" as "\r\r\n".)
     def strip(line: bytes) -> bytes:
         return line.rstrip(b"\r") if IS_WINDOWS else line.removesuffix(b"\r")
 
-    pending = b""
+    parts: list[bytes] = []
+    length = 0
+    head: bytes | None = None  # a line past max_line: its start, and its last bytes
+    tail = b""
+
+    def add(piece: bytes) -> None:
+        nonlocal length, head, tail
+        if not piece:
+            return
+        length += len(piece)
+        if head is not None:
+            tail = (tail + piece)[-TAIL_BYTES:]
+        elif max_line is not None and length > max_line:
+            whole = b"".join(parts) + piece
+            head, tail = whole[:max_line], whole[-TAIL_BYTES:]
+            parts.clear()
+        else:
+            parts.append(piece)
+
+    def finish() -> bytes:
+        nonlocal length, head, tail
+        line: bytes
+        if head is not None:
+            long = LongLine(head)
+            long.length, long.tail = length, strip(tail)
+            line = long
+        else:
+            line = strip(b"".join(parts))
+        parts.clear()
+        length, head, tail = 0, None, b""
+        return line
+
     for chunk in _chunks(proc, token):
-        lines = (pending + chunk).split(b"\n")
-        pending = lines.pop()
-        for line in lines:
-            yield strip(line)
-    if pending and not token.cancelled and _exited_cleanly(proc, token):
-        yield strip(pending)
+        start = 0
+        while (end := chunk.find(b"\n", start)) >= 0:
+            add(chunk[start:end])
+            yield finish()
+            start = end + 1
+        add(chunk[start:])
+    if length and not token.cancelled and _exited_cleanly(proc, token):
+        yield finish()
 
 
 def _chunks(proc: subprocess.Popen[bytes], token: CancelToken) -> Generator[bytes]:

@@ -63,6 +63,21 @@ def test_dissection_writer_joins_passes() -> None:
         DissectionWriter("xml", io.BytesIO())
 
 
+def test_dissection_writer_leaves_out_what_a_dissector_printed() -> None:
+    """tshark 4.6's RDP dissector prints to stdout while dissecting the next
+    packet (drdynvc_coverage): after the last ``  }`` in JSON, which made the
+    export unreadable, and on a line of its own in PDML."""
+    obj = [b"  {", b'    "_index": "x"']
+    junk = b"(84) looks like we have a non completed packet..."
+    lines = [b"[", junk, *obj, b"  }" + junk, b",", *obj, b"  }num=134 error payload too big"]
+    data, packets = _write("json", [[*lines, b",", *obj, b"  }", b"]"]])
+    assert packets == 3 and len(json.loads(data)) == 3 and b"looks like" not in data
+
+    packet = [b"<packet>", b'  <proto name="frame"/>', b"</packet>"]
+    data, packets = _write("pdml", [[*PDML_HEAD, *packet, b"", junk, *packet, b"</pdml>"]])
+    assert packets == 2 and _pdml_packets(data) == 2 and b"looks like" not in data
+
+
 def _export(svc: PcapService, ctx: RequestContext, dest: Path, **params: Any) -> dict[str, Any]:
     return svc.export({"kind": "dissections", "dest": str(dest), **params}, ctx)
 

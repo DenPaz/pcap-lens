@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .cancellation import CancelledError, CancelToken
+from .navigation import NS, parse_ns
 
 IS_WINDOWS = sys.platform == "win32"
 
@@ -158,6 +159,13 @@ def _carrier(
     )
 
 
+def _seconds(text: str) -> float:
+    """``frame.time_epoch`` as seconds, also tshark's ``S.(N nanosec`` for a
+    nanoseconds field of a second or more (the packet was left out)."""
+    ns = parse_ns(text)
+    return ns / NS if ns is not None else float(text)
+
+
 def parse_record(line: str) -> Record | None:
     """A ``FIELDS`` line as its outermost TCP segment or UDP datagram, or
     None (no TCP/UDP over IP, a header an ICMP error quotes, unreadable)."""
@@ -179,14 +187,14 @@ def parse_record(line: str) -> Record | None:
         if transport == "tcp" and first(tstream).isdigit() and first(tsport) and first(tdport):
             sequence = first(seq)
             return Record(
-                int(number), float(t), "tcp", int(first(tstream)), src, int(first(tsport)), dst,
+                int(number), _seconds(t), "tcp", int(first(tstream)), src, int(first(tsport)), dst,
                 int(first(tdport)), bytes.fromhex(first(tpayload)), _flag(first(syn)),
                 _flag(first(ack)), _flag(first(fin)), _flag(first(rst)),
                 int(sequence) if sequence.isdigit() else None,
             )  # fmt: skip
         if transport == "udp" and first(ustream).isdigit() and first(usport) and first(udport):
             return Record(
-                int(number), float(t), "udp", int(first(ustream)), src, int(first(usport)), dst,
+                int(number), _seconds(t), "udp", int(first(ustream)), src, int(first(usport)), dst,
                 int(first(udport)), bytes.fromhex(first(upayload)),
             )  # fmt: skip
     except ValueError:
