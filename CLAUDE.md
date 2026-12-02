@@ -3240,6 +3240,13 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   capture's packet 5 detail with the backend at 96% CPU: the 32 MiB body
   is one 168 MB PDML line, which `_lines` built quadratically (see
   _Detail_: now linear, and such lines are cut).
+  The rerun (2026-12-02) was clean but for `rtcp_coverage`'s "replay udp =
+  payloads": 25 datagrams "the capture doesn't hold", because MemoryWatch
+  killed the harness's own `udp.payload` pass and its cut list was taken
+  as the capture's. Every tshark run the harness makes for a check of its
+  own now goes through `own_tshark` (None for a failed start, a timeout or
+  a signal death), and `_compare_contents` makes the replay's comparisons
+  a note when either pass says nothing reliable.
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage

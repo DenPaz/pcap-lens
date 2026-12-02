@@ -200,7 +200,7 @@ def test_segments_start_after_the_syn(
         (udp4 + ":gtp:ip:tcp", "2", "10.0.0.1", "", "40003", "9", "ff", "30ff", "0"),
     ]
     out = "".join("\t".join(r) + "\n" for r in rows)
-    done = subprocess.CompletedProcess(["tshark"], 0, out, "")
+    done = subprocess.CompletedProcess(["tshark"], 0, out.encode(), b"")
     monkeypatch.setattr(harness.subprocess, "run", lambda *_a, **_k: done)
     tcp, udp = harness.segment_payloads(tmp_path / "x.pcap")
     assert tcp == [bytes.fromhex("000301aabb"), b"\xcc", b"\xdd"]
@@ -221,7 +221,7 @@ def test_tshark_counts_skip_what_a_dissector_printed(
 
     def run(args: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
         out = next(v for k, v in outputs.items() if any(k in a for a in args))
-        return subprocess.CompletedProcess(args, 0, out if _kw.get("text") else out.encode(), "")
+        return subprocess.CompletedProcess(args, 0, out.encode(), b"")
 
     monkeypatch.setattr(harness.subprocess, "run", run)
     assert harness.http_request_messages("x.pcap") == 3
@@ -237,6 +237,32 @@ def test_an_http_body_cut_at_the_limit_has_the_right_shape(harness: ModuleType) 
     assert ok({"hex": "ab" * 8, "size": 16, "truncated": True})
     assert not ok({"hex": "ab" * 16, "size": 16, "truncated": True}), "cut, yet whole"
     assert not ok({"hex": "xyz0", "size": 2, "truncated": False})
+
+
+def test_a_check_s_own_tshark_pass_cut_short_says_nothing(
+    harness: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """MemoryWatch kills the harness's own tshark passes too: rtcp_coverage's
+    datagram list, cut short, missed 25 the replay had delivered, which the
+    check reported as datagrams the capture doesn't hold."""
+    rows = "eth:ethertype:ip:udp\t\t10.0.0.1\t\t\t\t\tee\t\n"
+    code = [-9]
+
+    def run(args: list[str], **_kw: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(args, code[0], rows.encode(), b"")
+
+    monkeypatch.setattr(harness.subprocess, "run", run)
+    capture = tmp_path / "x.pcap"
+    assert harness.own_tshark(["tshark"]) is None
+    assert harness.segment_payloads(capture) is None
+    assert harness.follow_payloads(capture) is None
+    assert harness.record_count(capture) is None
+    assert harness.replayable(capture, "udp") is None
+    assert harness.hierarchy_count(str(capture), "udp") is None
+    code[0] = 0
+    assert harness.segment_payloads(capture) == ([], [b"\xee"])
+    code[0] = 2  # (tshark's complaint about a capture cut short: its output stands)
+    assert harness.own_tshark(["tshark"]) == rows
 
 
 def test_overview_rows_against_their_filters(harness: ModuleType) -> None:
