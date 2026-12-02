@@ -7,6 +7,8 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.39.1 — 2026-12-02
+
 ### Fixed
 
 - Replay to… left out a packet whose timestamp's nanoseconds field holds a
