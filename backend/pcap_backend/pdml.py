@@ -20,6 +20,7 @@ prints them with ``-x``).
 
 from __future__ import annotations
 
+import codecs
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
@@ -120,8 +121,17 @@ def shortened_field(head: bytes, tail: bytes) -> bytes | None:
     elif _HEX_SHOW.fullmatch(show):
         show = show[: show.rfind(b":")] if b":" in show else show[: len(show) // 2 * 2]
     else:
-        show = _PARTIAL_ENTITY.sub(b"", show)
+        show = _PARTIAL_ENTITY.sub(b"", _whole_characters(show))
     return m[1] + b' show="' + show + b'"' + close
+
+
+def _whole_characters(text: bytes) -> bytes:
+    """``text`` without a UTF-8 character cut at its end: such bytes aren't
+    XML, and the PDML wouldn't parse."""
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="ignore")
+    decoder.decode(text)
+    cut, _ = decoder.getstate()
+    return text[: len(text) - len(cut)]
 
 
 def _raw_value(el: ET.Element, size: int | None) -> bytes | None:

@@ -624,7 +624,8 @@ matchCount, fraction}`; the end sends `done`, `stopped` (`stop_filter
   `MAX_PDML_LINE` (4 MB) arrives as a `tshark.LongLine` (`stream_lines
 max_line`: its first bytes, `length` and `tail`) and
   `pdml.shortened_field` keeps the field's attributes and the start of its
-  `show` (whole hex bytes, no cut entity), no `value`, closed as it was;
+  `show` (whole hex bytes, no cut entity or UTF-8 character: Codex
+  review of the 0.39.1 PR), no `value`, closed as it was;
   `_bounded_pdml(long_fields)` lets HTTP Exchange keep `http.file_data` up
   to its `MAX_BODY_BYTES` (and raises the total by twice that). `_lines`
   collects a line's pieces in a list: adding each chunk to the line so far

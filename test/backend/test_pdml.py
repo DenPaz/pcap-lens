@@ -353,6 +353,13 @@ def test_a_field_line_too_long_keeps_its_attributes_and_the_start_of_show() -> N
     assert shortened_field(b'<field name="y" show="ok" value="0102', b'03"/>') == (
         b'<field name="y" show="ok"/>'
     )
+    # Text cut inside a multibyte character keeps the whole ones (Codex review
+    # of the 0.39.1 PR: the cut bytes weren't UTF-8, and the PDML didn't parse).
+    for cut in (1, 2, 3):
+        head = '<field name="t" showname="Text" show="aé€😀'.encode()[:-cut]
+        line = shortened_field(head, b'"/>')
+        assert line == '<field name="t" showname="Text" show="aé€"/>'.encode(), cut
+        assert parse_pdml(b"<pdml><packet><proto name='p'>" + line + b"</proto></packet></pdml>")
     # tshark's "data" holding a body has its value first, and children.
     assert shortened_field(b'<field name="data" value="0000', b'0000">') == b'<field name="data">'
     # Not a field holding a value: the caller counts it as too large.
