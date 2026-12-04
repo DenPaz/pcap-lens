@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
+  BytesLayout,
   ColoringRule,
   ColoringStyle,
   ListDensity,
@@ -17,6 +18,7 @@ import {
   configTargetFor,
   normalizeColoringRules,
   normalizeColoringStyle,
+  normalizeBytesLayout,
   normalizeListDensity,
   normalizePaneLayout,
   normalizePanelPlacement,
@@ -96,6 +98,16 @@ export function readPanelPlacement(scope?: vscode.Uri): PanelPlacement {
 }
 
 /** pcapViewer.paneLayout and pcapViewer.showBytesPane. */
+/** pcapViewer.bytesPane.*: the bytes pane's rows. */
+export function readBytesLayout(scope?: vscode.Uri): BytesLayout {
+  const cfg = vscode.workspace.getConfiguration(SECTION, scope);
+  return normalizeBytesLayout({
+    perRow: cfg.get<unknown>("bytesPane.bytesPerRow"),
+    group: cfg.get<unknown>("bytesPane.groupSize"),
+    wrap: cfg.get<unknown>("bytesPane.wrapText"),
+  });
+}
+
 export function readPaneLayout(scope?: vscode.Uri): { layout: PaneLayout; bytes: boolean } {
   const cfg = vscode.workspace.getConfiguration(SECTION, scope);
   return {

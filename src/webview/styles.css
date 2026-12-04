@@ -1113,8 +1113,20 @@ button.pd-cell:hover {
 }
 
 .hex-row {
+  width: max-content; /* (its natural width: detail.js fitBytesText measures it) */
   height: var(--row-height);
   line-height: var(--row-height);
+}
+
+/* pcapViewer.bytesPane.wrapText: the text under the hex, aligned with the bytes. */
+#bytes-view.wrap-text .hex-row {
+  width: auto;
+  height: auto;
+}
+
+#bytes-view.wrap-text .hex-row .ascii {
+  display: block;
+  margin-left: calc(var(--off-chars, 4) * 1ch + var(--space-5));
 }
 
 .hex-row .off {

@@ -26,6 +26,7 @@ import {
   Settings,
   getSetting,
   readColoringStyle,
+  readBytesLayout,
   readListDensity,
   readPaneLayout,
   readQuickDetail,
@@ -63,6 +64,7 @@ import { MenuCommand, buildCommandMenu } from "./commandMenu";
 import {
   ColoringRule,
   ColoringStyle,
+  BytesLayout,
   ListDensity,
   normalizePaneLayout,
   PaneLayout,
@@ -165,6 +167,8 @@ export class PcapEditorSession {
   names: NameResolution = DEFAULT_NAME_RESOLUTION;
   /** The Wireshark profile of the latest load ("" = Default). */
   wiresharkProfile = "";
+  /** The tshark the latest load used ("" = none yet, or the basic view). */
+  tsharkPath = "";
   /** The preference overrides of the latest load (incl. the TLS key log): see readSettings. */
   prefs: PrefOverrides = {};
   /** The Lua scripts of the latest load (settings, or this capture's choice). */
@@ -255,6 +259,7 @@ export class PcapEditorSession {
           this.post({ type: "commands", commands: this.menuCommands });
           this.setColoringStyle(readColoringStyle(this.uri));
           this.setListDensity(readListDensity(this.uri));
+          this.setBytesLayout(readBytesLayout(this.uri));
           this.setPaneLayout(readPaneLayout(this.uri));
           this.setFilterButtons(readSettings().filterButtons);
         }
@@ -407,6 +412,7 @@ export class PcapEditorSession {
         )
         .finally(() => clearTimeout(slowStart));
       initialized = true;
+      this.tsharkPath = init.tsharkPath;
       this.log.info(
         `using ${init.version} at ${init.tsharkPath} (python ${py.version}; ready after ${seconds(started)})`,
       );
@@ -1818,6 +1824,10 @@ export class PcapEditorSession {
 
   setListDensity(density: ListDensity): void {
     this.post({ type: "listDensity", density });
+  }
+
+  setBytesLayout(layout: BytesLayout): void {
+    this.post({ type: "bytesLayout", layout });
   }
 
   setPaneLayout(p: { layout: PaneLayout; bytes: boolean }): void {

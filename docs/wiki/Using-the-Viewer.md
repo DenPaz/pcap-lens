@@ -55,6 +55,11 @@ Wireshark colors are drawn as a tint or a stripe
 - The protocol tree and the bytes highlight each other: select a field to
   see its bytes, click a byte to find its field. Reassembled, decrypted and
   decompressed data get their own byte tabs.
+- The bytes pane shows 16 bytes a row with a wider gap after 8;
+  `pcapViewer.bytesPane.bytesPerRow` (4–64) and `bytesPane.groupSize` (`0`:
+  no gaps) change that. When the pane is too narrow for the hex and its text
+  side by side, the text goes under the hex (`bytesPane.wrapText`: off keeps
+  them side by side, scrolling sideways).
 - Right-click a field to apply or prepare it as a filter, colorize with it,
   add it as a column, copy it, open its protocol's preferences or disable
   the protocol.
@@ -75,6 +80,13 @@ Wireshark colors are drawn as a tint or a stripe
   bytes.
 - **Show Packet in New Window** and **Show File Format** (the pcap/pcapng
   blocks of the file itself).
+- **Open in Wireshark** (_PCAP: Open in Wireshark_, the editor's `…` menu):
+  the Wireshark app on the same capture, with the viewer's display filter,
+  selected packet and Wireshark profile. Wireshark is looked for next to
+  tshark, on `PATH` and in its usual install folders; set
+  `pcapViewer.wiresharkPath` (or answer _Locate Wireshark…_) for another
+  one. Unsaved comment edits aren't in the file Wireshark reads. In a
+  remote window it starts on the remote machine.
 - **Compare Packets…**: two packets' trees side by side, differences
   marked; _Only differences_ hides the rest. **F7** and **Shift+F7** (or the
   arrow buttons) step through the fields that differ.

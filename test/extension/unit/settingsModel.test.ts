@@ -20,6 +20,7 @@ import {
   looksLikeKeyLog,
   normalizeColoringRules,
   normalizeColumns,
+  normalizeBytesLayout,
   normalizePaneLayout,
   normalizePanelPlacement,
   prependColoringRule,
@@ -183,6 +184,25 @@ suite("settingsModel", () => {
     assert.equal(normalizePanelPlacement("below"), "below");
     assert.equal(normalizePanelPlacement("bottom"), "beside");
     assert.equal(normalizePanelPlacement(undefined), "beside");
+  });
+
+  test("normalizeBytesLayout: rows of 4–64 bytes, groups narrower than a row", () => {
+    assert.deepEqual(normalizeBytesLayout({}), { perRow: 16, group: 8, wrap: true });
+    assert.deepEqual(normalizeBytesLayout({ perRow: 32, group: 4, wrap: false }), {
+      perRow: 32,
+      group: 4,
+      wrap: false,
+    });
+    assert.deepEqual(normalizeBytesLayout({ perRow: 8, group: 8 }), {
+      perRow: 8,
+      group: 0,
+      wrap: true,
+    });
+    for (const perRow of [3, 65, 12.5, "16"]) {
+      assert.equal(normalizeBytesLayout({ perRow }).perRow, 16, String(perRow));
+    }
+    assert.equal(normalizeBytesLayout({ group: 0 }).group, 0);
+    assert.equal(normalizeBytesLayout({ group: -1 }).group, 8);
   });
 
   test("normalizePaneLayout keeps the three layouts and falls back to below", () => {

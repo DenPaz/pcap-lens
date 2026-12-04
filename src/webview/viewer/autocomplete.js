@@ -7,24 +7,131 @@ import { askAi, leaveAskMode } from "./ai.js";
 
 /**
  * One dropdown serves two modes:
- * - "complete": field/protocol/operator completions for the word at the cursor
+ * - "complete": field/protocol/operator completions for the word at the cursor,
+ *   and after `field ==` the values the capture holds (adapted from Crumbs:
+ *   the first VALUE_SAMPLE packets, or the Filter Builder's whole count when
+ *   the backend has it, then values seen in the packets shown)
  * - "saved": saved filters, recent filters and "Save current filter…"
  *
  * - "ai": validated suggestions from "✨ Ask AI" (picking one fills the filter bar)
  *
- * @typedef {{label: string, detail?: string, desc?: string, kind: "field" | "protocol" | "operator" | "saved" | "recent" | "action" | "ai", value: string}} SuggestItem
+ * @typedef {{label: string, detail?: string, desc?: string, kind: "field" | "protocol" | "operator" | "value" | "saved" | "recent" | "action" | "ai", value: string}} SuggestItem
  */
 export const suggest = {
   /** @type {SuggestItem[]} */ items: [],
   index: -1,
   /** @type {"complete" | "saved" | "ai" | null} */ mode: null,
-  /** @type {{kind: string, prefix: string, start: number, end: number} | null} */ ctx: null,
+  /** @type {{kind: string, prefix: string, start: number, end: number, field?: string, quoted?: boolean} | null} */ ctx: null,
   seq: 0,
   /** @type {number | null} */ request: null,
 };
 
 const MAX_SUGGESTIONS = 50;
 let suggestTimer = 0;
+
+/** Packets read for a field's values (`field_values {sample}`): never a whole pass on a keystroke. */
+export const VALUE_SAMPLE = 10_000;
+/** JSON-RPC's invalid params: `field_values` names a field the backend doesn't know. */
+const INVALID_PARAMS = -32602;
+
+/**
+ * A field's values from the backend, per capture load (cleared by
+ * resetValueSuggestions): its type, its values with their counts, and
+ * whether they come from the first VALUE_SAMPLE packets only; null when
+ * the backend can't count it (not a field it knows). Another failure (no
+ * capture open yet, a cancel) isn't kept: the next keystroke asks again.
+ * @type {Map<string, Promise<{type: string, values: {value: string, count: number}[], sampled: boolean} | null>>}
+ */
+const fieldValues = new Map();
+
+/** Values seen in the packets shown (lib.treeFieldValues), newest first per field. @type {Map<string, string[]>} */
+const observed = new Map();
+const MAX_OBSERVED_FIELDS = 256;
+const MAX_OBSERVED_VALUES = 40;
+
+/** A new capture (or reload): values of the old one no longer apply. */
+export function resetValueSuggestions() {
+  fieldValues.clear();
+  observed.clear();
+}
+
+/**
+ * Remember the field values of a packet shown in the details (they are
+ * suggested too, after the capture's own).
+ * @param {any[]} tree
+ */
+export function observeFieldValues(tree) {
+  for (const [field, values] of lib.treeFieldValues(tree)) {
+    const list = observed.get(field) ?? [];
+    observed.delete(field); // (most recently seen last: the oldest field goes first)
+    observed.set(
+      field,
+      [...values, ...list.filter((v) => !values.includes(v))].slice(0, MAX_OBSERVED_VALUES),
+    );
+    if (observed.size > MAX_OBSERVED_FIELDS) {
+      observed.delete(/** @type {string} */ (observed.keys().next().value));
+    }
+  }
+}
+
+/** @param {string} field */
+function valuesOf(field) {
+  let values = fieldValues.get(field);
+  if (!values) {
+    values = rpc("field_values", { field, sample: VALUE_SAMPLE }).promise.then(
+      (/** @type {any} */ res) => ({
+        type: String(res.type ?? ""),
+        values: res.values ?? [],
+        sampled: res.sampled === true,
+      }),
+      (/** @type {any} */ err) => {
+        if (fieldValues.get(field) === values && err?.code !== INVALID_PARAMS) {
+          fieldValues.delete(field);
+        }
+        return null;
+      },
+    );
+    fieldValues.set(field, values);
+  }
+  return values;
+}
+
+/**
+ * Suggest the values of the field compared at the cursor.
+ * @param {{kind: string, prefix: string, start: number, end: number, field?: string, quoted?: boolean}} ctx
+ * @param {number} seq
+ */
+async function suggestValues(ctx, seq) {
+  const field = /** @type {string} */ (ctx.field);
+  const counted = await valuesOf(field);
+  if (seq !== suggest.seq) {
+    return;
+  }
+  if (!counted) {
+    hideSuggest(); // (not a field the backend can count)
+    return;
+  }
+  const seen = (observed.get(field) ?? []).map((value) => ({ value }));
+  const items = lib
+    .valueSuggestions([...counted.values, ...seen], counted.type, ctx.prefix, MAX_SUGGESTIONS)
+    .map((/** @type {{label: string, value: string, count?: number}} */ v) => ({
+      label: v.label,
+      detail:
+        v.count === undefined
+          ? "seen"
+          : counted.sampled
+            ? `${v.count.toLocaleString()} in the first ${VALUE_SAMPLE.toLocaleString()}`
+            : `${v.count.toLocaleString()} ${v.count === 1 ? "packet" : "packets"}`,
+      kind: /** @type {const} */ ("value"),
+      value: v.value,
+    }));
+  const typed = el.filterInput.value.slice(ctx.start, ctx.end);
+  if (!items.length || (items.length === 1 && items[0].value === typed)) {
+    hideSuggest(); // nothing to offer, or already complete
+    return;
+  }
+  renderSuggest(items, "complete", ctx);
+}
 
 /** @param {boolean} explicit shown on Ctrl+Space even with an empty prefix */
 function suggestSoon(explicit = false) {
@@ -42,6 +149,10 @@ async function updateSuggestions(explicit) {
   }
   const ctx = lib.completionContext(text, cursor);
   const seq = ++suggest.seq;
+  if (ctx.kind === "value") {
+    await suggestValues(ctx, seq);
+    return;
+  }
   if (ctx.kind === "operator" || ctx.kind === "logical") {
     // Only offer operators right after a space (or when asked), not while typing a value.
     const typedSpace = ctx.prefix === "" && /\s$/.test(text.slice(0, cursor));
@@ -240,11 +351,20 @@ function acceptSuggestion(index) {
     validateSoon();
     return;
   }
-  const res = lib.applyCompletion(el.filterInput.value, ctx, item.value, item.kind === "operator");
+  // (A value, like an operator, ends with a space: the logical operators follow.)
+  const res = lib.applyCompletion(
+    el.filterInput.value,
+    ctx,
+    item.value,
+    item.kind === "operator" || item.kind === "value",
+  );
   el.filterInput.value = res.text;
   el.filterInput.focus();
   el.filterInput.setSelectionRange(res.cursor, res.cursor);
   validateSoon();
+  if (item.kind === "operator" || item.kind === "value") {
+    suggestSoon(false); // what comes next: the values, then && and ||
+  }
 }
 
 el.filterInput.addEventListener("input", () => {

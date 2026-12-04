@@ -6,6 +6,7 @@ import type { MenuCommand } from "./commandMenu";
 import type { FollowProto } from "./panels/followPanel";
 import type {
   ColoringStyle,
+  BytesLayout,
   ListDensity,
   PaneLayout,
   ColumnLayout,
@@ -249,6 +250,8 @@ export type HostToWebview =
   | { type: "coloringStyle"; style: ColoringStyle }
   /** `pcapViewer.listDensity` (sent on "ready" and when the setting changes). */
   | { type: "listDensity"; density: ListDensity }
+  /** `pcapViewer.bytesPane.*` (sent on "ready" and when they change). */
+  | { type: "bytesLayout"; layout: BytesLayout }
   /** `pcapViewer.paneLayout` and `showBytesPane` (sent on "ready" and when they change). */
   | { type: "paneLayout"; layout: PaneLayout; bytes: boolean }
   /** `pcapViewer.filterButtons` (sent on "ready" and when the setting changes). */

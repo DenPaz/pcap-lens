@@ -241,7 +241,8 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   `src/wiresharkProfile.ts` Wireshark profiles: the setting's name, the
   pickers' rows, what an import writes (pure); `src/commands/profiles.ts`.
   `src/firewall.ts` firewall ACL rules for a packet (pure);
-  `src/commands/firewall.ts`.
+  `src/commands/firewall.ts`. `src/wiresharkApp.ts` where the Wireshark
+  app is and its arguments (pure); `src/commands/wireshark.ts`.
   `src/protocolsModel.ts` Enabled Protocols' states and overrides (pure);
   `src/commands/protocols.ts`. `src/decryptionKeys.ts` decryption keys'
   shapes, labels and checks (pure); `src/commands/decryption.ts` the key
@@ -808,7 +809,14 @@ function/value/string` (the debugger's and outline's theme colours) and
   `INITIALIZE_TIMEOUT_MS` (2 min): a first run after installing or updating
   Wireshark took over 30 s on macOS (the system checks the app bundle), then
   60 ms. After `SLOW_START_MS` (5 s) the overlay says so; a backend whose
-  `initialize` failed is stopped at once.
+  `initialize` failed is stopped at once. **Request log**
+  (`requestLogLine`, from `BackendClient.settle`): every request that took
+  `SLOW_REQUEST_MS` (1 s) or more gets "request N method: ok in 2.3 s",
+  every failure its error code's name, code and first line, as a warning;
+  cancellations, IndexingError and requests lost with an exited backend
+  stay out. Never the parameters or results (filters, packet numbers,
+  packet data). Adapted from Crumbs (2026-12), whose log lists every
+  request with its timing.
 - **Basic view** (`src/basicCapture.ts`, pure Node; `PcapEditorSession.showBasic`):
   when Python or tshark is missing (`fail` with a setting), the host reads
   the capture itself instead of only showing the error: pcap (both byte
@@ -910,7 +918,24 @@ function/value/string` (the debugger's and outline's theme colours) and
   filter unless a suggestion was picked with the arrows; `Tab` takes the
   first suggestion. Operators are only offered right after a space (or on
   `Ctrl+Space`). Context detection (`lib.completionContext`) is heuristic:
-  field / comparison operator / logical operator / none (strings, values).
+  field / comparison operator / logical operator / value / none.
+  **Values** (adapted from Crumbs, 2026-12): after a field and a
+  comparison (`VALUE_COMPARISONS`: not `matches`, `~` or `in`), unquoted
+  (`VALUE_CHARS`: an address with colons is one value) or in the string
+  after one (`quoted`: from its opening quote to its closing one, which a
+  pick replaces), `autocomplete.js` asks `field_values {field, sample:
+VALUE_SAMPLE}` (10,000) once per field and load (`fieldValues`, cleared
+  on init; a failure other than "not a field" isn't kept, since the
+  capture may not be open yet) and adds the values of packets shown
+  (`lib.treeFieldValues` over each detail, `observeFieldValues`: 40 per
+  field, 256 fields), "seen" after the capture's counted ones;
+  `lib.valueSuggestions` writes them as `filterLiteral` does (strings
+  quoted, booleans 1/0) and puts those starting with what is typed first.
+  `sample` makes the pass `-c N`, unless the Filter Builder's whole count
+  is cached (then `sampled: false`); a sampled pass reports no progress
+  (no busy bar while typing); the basic view reads the first N packets the
+  same way. Picking an operator or a value opens what comes next (its
+  values, then `&&`/`||`), as Crumbs' completion does.
 - **Per-capture settings**: `luaScripts`, `dissectorsFolder`, `decodeAs` and
   `prefs` are `resource`-scoped and always read with the capture's URI
   (`readSettings(session.uri)`, `getSetting`), so multi-root folders can differ.
@@ -1510,6 +1535,20 @@ fields -e frame.number` (with `-q` alone tshark decrypts nothing and
   and kind (MAC source, IP source, IP destination, destination port,
   source + port), deny/allow and inbound/outbound toggled with the
   QuickPick's title buttons; picking one copies it, nothing runs.
+- **Open in Wireshark** (`pcapViewer.openInWireshark`, adapted from
+  Crumbs, 2026-12): the Wireshark app, started detached (`spawn`, `detached`,
+  `unref`), on `session.uri` with `wiresharkArgs`: `-C` the session's
+  profile first, `-r`, `-Y` the viewer's filter, `-g` the selected packet.
+  The host finds it (the basic view has no backend): `pcapViewer.wiresharkPath`
+  (`wiresharkFileFor`: quotes, `~`, an app bundle or a folder; machine-
+  overridable and in `restrictedConfigurations`, like `tsharkPath`), else
+  the first of `wiresharkCandidates` on disk: beside `session.tsharkPath`
+  (the backend's `initialize` answer), PATH (`Wireshark`, `wireshark`), the
+  install folders. Not found: _Locate Wireshark…_ (saved in user settings)
+  or the download page. Remote windows other than WSL ask first (an SSH
+  machine or a container has no screen). `{filter, frame, dryRun}` skip
+  the viewer's state and the start (smoke test, with `wiresharkPath` set
+  to VS Code's own executable).
 - **Enabled Protocols** (`protocols.py`, `enabled_protocols`,
   `protocolsModel.ts`, `commands/protocols.ts`): `open {protocols,
 heuristics}` (`pcapViewer.enabledProtocols` / `heuristicDissectors`,
@@ -3782,6 +3821,18 @@ action (null = disabled), checked, children, title}` and `"-"`
   Reset Pane Sizes; picking posts `setPaneLayout`, the host writes the
   settings (`updateSetting`) and every viewer gets them back. The webview
   state keeps the last layout, so a reload doesn't flash the default.
+  **Bytes pane rows** (`pcapViewer.bytesPane.bytesPerRow` 4–64,
+  `groupSize` (0 = no gaps; a group as wide as the row is none),
+  `wrapText`; `normalizeBytesLayout` / `lib.bytesLayout`, posted as
+  `bytesLayout {layout}` like `listDensity`; adapted from Crumbs, 2026-12):
+  `showSource` builds each `.hex-row` as `span.hex` (offset and bytes,
+  `lib.byteGroupEnds` gives `.gap`) and `span.ascii`; a changed width or
+  group redraws the source shown. `fitBytesText` (after each draw and on a
+  `ResizeObserver`) measures one row once per draw with the text beside
+  (rows are `width: max-content`), then sets `#bytes-view.wrap-text` when
+  that is wider than the pane: the text becomes a block under the bytes,
+  indented by `--off-chars` (the offset's digits, set through CSSOM). Only
+  the viewer's pane: Show Packet Bytes and the packet window keep 16.
 - **List density** (`pcapViewer.listDensity`: compact, normal, comfortable;
   posted as `listDensity` on "ready" and on change, like `coloringStyle`):
   `lib.densityRowHeight` (20/22/26 px) → `setRowHeight` sets

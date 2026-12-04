@@ -84,6 +84,7 @@ const GROUP_OF: Readonly<Record<string, CommandGroup>> = {
   "pcapViewer.comparePackets": "Packets",
   "pcapViewer.showPacketInNewWindow": "Packets",
   "pcapViewer.fileFormat": "Other",
+  "pcapViewer.openInWireshark": "Other",
   "pcapViewer.toggleTimeReference": "Packets",
   "pcapViewer.editPacketComment": "Packets",
   "pcapViewer.deletePacketComment": "Packets",

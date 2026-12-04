@@ -545,7 +545,8 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.keyboard.press("Enter");
     assert.equal(await page.inputValue("#filter-input"), "ip.src == ");
     await page.keyboard.type("93.184.216.34");
-    await page.waitForSelector("#suggest.hidden", { state: "attached" }); // no suggestions for values
+    // (A complete value: nothing more to suggest.)
+    await page.waitForSelector("#suggest.hidden", { state: "attached" });
     await page.keyboard.press("Enter");
     await page.waitForFunction(() =>
       /Displayed: 5/.test(document.querySelector("#status-left").textContent),
@@ -553,6 +554,51 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     assert.ok(
       hostLog.some((m) => m.type === "filterApplied" && m.expr === "ip.src == 93.184.216.34"),
     );
+  });
+
+  test("values are suggested after a field and a comparison, as the filter needs them", async () => {
+    await page.fill("#filter-input", "");
+    await page.focus("#filter-input");
+    await page.keyboard.type("ip.src == ");
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    assert.deepEqual(await suggestions(), [
+      { label: "192.168.1.10", detail: "6 packets", desc: "" },
+      { label: "93.184.216.34", detail: "5 packets", desc: "" },
+    ]);
+    // Typing narrows them; Tab takes one.
+    await page.keyboard.type("93");
+    await page.waitForFunction(
+      () => document.querySelectorAll("#suggest:not(.hidden) .suggest-item").length === 1,
+    );
+    await page.keyboard.press("Tab");
+    assert.equal(await page.inputValue("#filter-input"), "ip.src == 93.184.216.34 ");
+    // Then the logical operators, as after any complete comparison.
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    assert.equal((await suggestions())[0].label, "&&");
+    await page.keyboard.press("Escape");
+    // Strings quoted; in a string, the string is replaced and closed.
+    await page.fill("#filter-input", "");
+    await page.keyboard.type('http.host == "ex');
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    assert.deepEqual(await suggestions(), [
+      { label: '"example.com"', detail: "1 packet", desc: "" },
+    ]);
+    await page.keyboard.press("Tab");
+    assert.equal(await page.inputValue("#filter-input"), 'http.host == "example.com" ');
+    await page.waitForSelector("#filter-input.valid");
+    await page.keyboard.press("Escape");
+    // Booleans as the filter writes them.
+    await page.fill("#filter-input", "");
+    await page.keyboard.type("tcp.flags.syn == ");
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    assert.deepEqual((await suggestions()).map((i) => i.label).sort(), ["0", "1"]);
+    await page.keyboard.press("Escape");
+    // No values for a regex.
+    await page.fill("#filter-input", "");
+    await page.keyboard.type('http.host matches "e');
+    await page.waitForTimeout(300);
+    assert.ok(await page.$eval("#suggest", (s) => s.classList.contains("hidden")));
+    await page.fill("#filter-input", "");
   });
 
   test("arrow keys, Tab and Escape drive the dropdown", async () => {
@@ -2744,6 +2790,83 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.waitForFunction(
       () => document.querySelector("#list-rows .list-row")?.getBoundingClientRect().height === 22,
     );
+  });
+
+  test("bytes pane: bytes per row, groups, and the text under the hex when narrow", async () => {
+    await cleanView();
+    await rowEl(1).click();
+    await waitSelected(1);
+    await page.waitForFunction(() =>
+      document.querySelector("#detail-tree")?.textContent.startsWith("Frame 1:"),
+    );
+    /** The first row's bytes and which of them end a group, and where its text is. */
+    const firstRow = () =>
+      page.$eval("#bytes-view .hex-row", (row) => {
+        const bytes = [...row.querySelectorAll(".b[data-i]")];
+        const hexBox = row.querySelector(".hex").getBoundingClientRect();
+        const textBox = row.querySelector(".ascii").getBoundingClientRect();
+        return {
+          bytes: bytes.length,
+          gaps: bytes.filter((b) => b.classList.contains("gap")).map((b) => Number(b.dataset.i)),
+          under: textBox.top >= hexBox.bottom - 1,
+          wrapped: document.getElementById("bytes-view").classList.contains("wrap-text"),
+        };
+      });
+    try {
+      assert.deepEqual(await firstRow(), { bytes: 16, gaps: [7], under: false, wrapped: false });
+      await post({ type: "bytesLayout", layout: { perRow: 8, group: 4, wrap: true } });
+      await page.waitForFunction(
+        () => document.querySelectorAll("#bytes-view .hex-row:first-child .b[data-i]").length === 8,
+      );
+      assert.deepEqual(await firstRow(), { bytes: 8, gaps: [3], under: false, wrapped: false });
+      // A byte still finds its field (byte 12: the first of the EtherType).
+      await page.click("#bytes-view .b[data-i='12']");
+      await page.waitForFunction(() =>
+        /Type/.test(document.querySelector("#detail-tree .node-row.selected")?.textContent ?? ""),
+      );
+      await post({ type: "bytesLayout", layout: { perRow: 32, group: 8, wrap: true } });
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll("#bytes-view .hex-row:first-child .b[data-i]").length === 32,
+      );
+      // Too narrow for 32 bytes and their text side by side: the text goes under.
+      await page.setViewportSize({ width: 700, height: 800 });
+      await page.waitForFunction(() =>
+        document.getElementById("bytes-view")?.classList.contains("wrap-text"),
+      );
+      assert.deepEqual(await firstRow(), {
+        bytes: 32,
+        gaps: [7, 15, 23],
+        under: true,
+        wrapped: true,
+      });
+      // The text starts under the first byte, not under the offset.
+      const aligned = await page.$eval("#bytes-view .hex-row", (row) => {
+        const first = row.querySelector(".b").getBoundingClientRect().left;
+        const text = row.querySelector(".ascii .a").getBoundingClientRect().left;
+        return Math.abs(first - text);
+      });
+      assert.ok(aligned < 12, `text ${aligned}px from the first byte`);
+      // Without wrapping it stays beside (the pane scrolls sideways).
+      await post({ type: "bytesLayout", layout: { perRow: 32, group: 8, wrap: false } });
+      await page.waitForFunction(
+        () => !document.getElementById("bytes-view")?.classList.contains("wrap-text"),
+      );
+      assert.equal((await firstRow()).under, false);
+      // Wide enough again: beside.
+      await post({ type: "bytesLayout", layout: { perRow: 32, group: 8, wrap: true } });
+      await page.setViewportSize({ width: 2400, height: 800 });
+      await page.waitForFunction(
+        () => !document.getElementById("bytes-view")?.classList.contains("wrap-text"),
+      );
+    } finally {
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await post({ type: "bytesLayout", layout: { perRow: 16, group: 8, wrap: true } });
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll("#bytes-view .hex-row:first-child .b[data-i]").length === 16,
+      );
+    }
   });
 
   test("pane layout: below, stacked, beside, without bytes; the menu asks the host", async () => {

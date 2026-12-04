@@ -380,6 +380,19 @@ suite("basic view: filtering a capture (counts checked against tshark -Y)", () =
       ]);
       assert.equal(ports.packets, 11);
       assert.equal(ports.type, "FT_UINT16");
+      assert.equal((ports as { sampled?: boolean }).sampled, false);
+      // The filter bar's suggestions read the first packets only.
+      const first = (await basicRequest(c, "field_values", {
+        field: "tcp.dstport",
+        sample: 3,
+      })) as { values: { value: string; count: number }[]; packets: number; sampled: boolean };
+      assert.equal(first.packets, 3);
+      assert.equal(first.sampled, true);
+      assert.equal(
+        first.values.reduce((n, v) => n + v.count, 0),
+        3,
+        JSON.stringify(first.values),
+      );
       const scoped = (await basicRequest(c, "field_values", {
         field: "ip.src",
         filter: "tcp.len > 0",

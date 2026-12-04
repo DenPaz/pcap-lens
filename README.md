@@ -65,7 +65,8 @@ dissector you pick).
   `Ctrl+Left`, or its menu; `Shift+Right` opens one field's whole subtree)
   stay in effect for the next packets.
   The panes go below, stacked or beside the list, with or without the bytes
-  (the toolbar's _Pane Layout_ button).
+  (the toolbar's _Pane Layout_ button); the bytes pane's row width and byte
+  groups are yours to set, and on a narrow pane the text goes under the hex.
 - **Packet diagram**: each header drawn 32 bits a row, every field to the
   bit, as in Wireshark.
 - **Show Packet Bytes**: a field's bytes decoded (Base64, gzip/deflate, hex,
@@ -73,6 +74,9 @@ dissector you pick).
   YAML or image, whole or a range of its bytes.
 - **Show Packet in New Window** and **Show File Format** (the pcap/pcapng
   blocks of the file itself).
+- **Open in Wireshark**: the Wireshark app on the same capture, with the
+  viewer's display filter, selected packet and profile, for what PCAP Lens
+  doesn't do (_PCAP: Open in Wireshark_, the editor's `…` menu).
 - **Columns**: sort by any column, add custom columns from any field, hide,
   rename, reorder and resize (double-click a column's separator to fit it to
   its contents); row density and time formats of your choice.
@@ -94,8 +98,9 @@ dissector you pick).
 
 - **Display filters** in Wireshark syntax, validated as you type (the part
   tshark refuses is underlined and its reason shown, fields, operators and
-  values in colour), with autocomplete from tshark's fields (Lua ones too),
-  history, saved filters and one-click **filter buttons**.
+  values in colour), with autocomplete from tshark's fields (Lua ones too)
+  and, after `==`, the values the capture holds, history, saved filters and
+  one-click **filter buttons**.
 - **Filter builder**: find a field by name or description, pick a relation
   and a value seen in the capture.
 - **Streaming filters** show matches as they are found; when nothing
@@ -269,12 +274,12 @@ The most used:
 
 | Setting                                                | What it does                                                         |
 | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `tsharkPath`, `pythonPath`                             | Tools to use (empty: auto-detect)                                    |
+| `tsharkPath`, `pythonPath`, `wiresharkPath`            | Tools to use (empty: auto-detect)                                    |
 | `luaScripts`, `dissectorsFolder`, `decodeAs`, `prefs`  | Dissection, per workspace folder                                     |
 | `enabledProtocols`, `heuristicDissectors`              | Protocols and heuristics switched on or off                          |
 | `tlsKeyLogFile`, `wiresharkProfile`                    | TLS key log; Wireshark profile tshark uses                           |
 | `columns`, `columnLayout`, `timeFormat`, `listDensity` | The packet list                                                      |
-| `paneLayout`, `showBytesPane`                          | Where the details and bytes go                                       |
+| `paneLayout`, `showBytesPane`, `bytesPane.*`           | Where the details and bytes go; bytes per row and group              |
 | `panelPlacement`                                       | Panels beside the capture or below it                                |
 | `coloringRules`, `coloringStyle`                       | Coloring rules and how they are drawn                                |
 | `savedFilters`, `filterButtons`                        | Named filters and filter buttons                                     |

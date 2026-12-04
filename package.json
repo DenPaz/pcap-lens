@@ -7,7 +7,7 @@
     "color": "#0b3a73",
     "theme": "dark"
   },
-  "version": "0.39.1",
+  "version": "0.40.0",
   "publisher": "denpaz",
   "license": "MIT",
   "repository": {
@@ -68,6 +68,7 @@
       "restrictedConfigurations": [
         "pcapViewer.pythonPath",
         "pcapViewer.tsharkPath",
+        "pcapViewer.wiresharkPath",
         "pcapViewer.luaScripts",
         "pcapViewer.dissectorsFolder"
       ]
@@ -260,6 +261,11 @@
       {
         "command": "pcapViewer.fileFormat",
         "title": "Show File Format",
+        "category": "PCAP"
+      },
+      {
+        "command": "pcapViewer.openInWireshark",
+        "title": "Open in Wireshark",
         "category": "PCAP"
       },
       {
@@ -1165,6 +1171,10 @@
           "when": "activeCustomEditorId =~ /^pcapViewer\\.editor(Optional)?$/"
         },
         {
+          "command": "pcapViewer.openInWireshark",
+          "when": "activeCustomEditorId =~ /^pcapViewer\\.editor(Optional)?$/"
+        },
+        {
           "command": "pcapViewer.unignoreAll",
           "when": "activeCustomEditorId =~ /^pcapViewer\\.editor(Optional)?$/"
         },
@@ -1373,6 +1383,11 @@
           "group": "2_export@3"
         },
         {
+          "command": "pcapViewer.openInWireshark",
+          "when": "activeCustomEditorId =~ /^pcapViewer\\.editor(Optional)?$/",
+          "group": "3_other@0"
+        },
+        {
           "command": "pcapViewer.showLog",
           "when": "activeCustomEditorId =~ /^pcapViewer\\.editor(Optional)?$/",
           "group": "3_other@1"
@@ -1569,6 +1584,12 @@
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "Path to `tshark`. Empty: search `PATH` and the default Wireshark install locations."
+        },
+        "pcapViewer.wiresharkPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to the Wireshark app for **PCAP: Open in Wireshark** (on macOS `Wireshark.app` works too). Empty: look next to `tshark`, on `PATH` and in the usual install folders."
         },
         "pcapViewer.luaScripts": {
           "type": "array",
@@ -1857,6 +1878,25 @@
             "They open in an editor group under the capture, as tabs there: the capture keeps the whole width."
           ],
           "markdownDescription": "Where analysis panels (statistics, Follow Stream, VoIP, Export Objects…) open. A panel already open stays where it is; drag a tab to move it."
+        },
+        "pcapViewer.bytesPane.bytesPerRow": {
+          "type": "integer",
+          "default": 16,
+          "minimum": 4,
+          "maximum": 64,
+          "markdownDescription": "How many bytes a row of the packet bytes pane shows."
+        },
+        "pcapViewer.bytesPane.groupSize": {
+          "type": "integer",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 64,
+          "markdownDescription": "A wider gap after every this many bytes in a row of the packet bytes pane (`0`: no gaps)."
+        },
+        "pcapViewer.bytesPane.wrapText": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When the packet bytes pane is too narrow for the hex and its text side by side, show the text under the hex."
         },
         "pcapViewer.showBytesPane": {
           "type": "boolean",

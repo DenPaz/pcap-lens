@@ -24,6 +24,43 @@ export interface BackendOptions {
   maxCachedFrames?: number;
   /** Default timeout for requests that don't specify one (ms). 0 = none. */
   defaultTimeoutMs?: number;
+  /** A request that takes at least this long is logged (ms; {@link SLOW_REQUEST_MS}). */
+  slowRequestMs?: number;
+}
+
+/** Requests at least this slow get a line in the log (as failed ones do). */
+export const SLOW_REQUEST_MS = 1_000;
+
+/**
+ * The log line for a finished request, or null when it isn't worth one: a
+ * request that took at least `slowMs` or failed (not cancelled, not refused
+ * because a capture is still indexing, not lost with an exited backend, which
+ * the log already says). Only the method and the outcome: the parameters can
+ * hold filters and packet numbers, the results packet data.
+ */
+export function requestLogLine(
+  id: number,
+  method: string,
+  elapsedMs: number,
+  slowMs: number,
+  error?: RpcError,
+): string | null {
+  const took =
+    elapsedMs < 1_000 ? `${Math.round(elapsedMs)} ms` : `${(elapsedMs / 1000).toFixed(1)} s`;
+  if (!error) {
+    return elapsedMs >= slowMs ? `request ${id} ${method}: ok in ${took}` : null;
+  }
+  const quiet: number[] = [
+    ErrorCodes.RequestCancelled,
+    ErrorCodes.Indexing,
+    ErrorCodes.BackendExited,
+  ];
+  if (quiet.includes(error.code)) {
+    return null;
+  }
+  const name = Object.entries(ErrorCodes).find(([, code]) => code === error.code)?.[0] ?? "error";
+  const message = error.message.split("\n", 1)[0].slice(0, 300);
+  return `request ${id} ${method}: ${name} (${error.code}) after ${took}: ${message}`;
 }
 
 export interface Progress {
@@ -83,6 +120,8 @@ export class RpcError extends Error {
 
 interface Pending {
   method: string;
+  /** When it was sent (performance.now()). */
+  started: number;
   resolve(value: unknown): void;
   reject(err: RpcError): void;
   timer?: NodeJS.Timeout;
@@ -220,6 +259,7 @@ export class BackendClient {
       }
       const pending: Pending = {
         method,
+        started: performance.now(),
         resolve: resolve as (v: unknown) => void,
         reject,
         onProgress: options.onProgress,
@@ -380,6 +420,16 @@ export class BackendClient {
       clearTimeout(pending.timer);
     }
     pending.disposeCancel?.();
+    const line = requestLogLine(
+      id,
+      pending.method,
+      performance.now() - pending.started,
+      this.opts.slowRequestMs ?? SLOW_REQUEST_MS,
+      error,
+    );
+    if (line) {
+      (error ? this.opts.logger.warn : this.opts.logger.info).call(this.opts.logger, line);
+    }
     if (error) {
       pending.reject(error);
     } else {

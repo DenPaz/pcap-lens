@@ -93,10 +93,17 @@ class FilterHelpMixin(DissectionMixin):
         ``packets`` (packets with the field), ``distinct`` and ``more``
         (values beyond the distinct cap). ``filter`` (a display filter) counts
         only the packets matching it. One ``-Y field`` fields pass with
-        progress; cached per field and filter once the capture is complete."""
+        progress; cached per field and filter once the capture is complete.
+        ``sample`` (the filter bar's value suggestions) reads only the first
+        that many packets (``-c``: a keystroke must never cost a pass over
+        the capture), unless the whole count is cached; ``sampled`` says
+        whether packets were left out."""
         name = param(params, "field", str).strip()
         limit = max(1, min(param(params, "limit", int, MAX_VALUES), MAX_VALUES))
         flt = param(params, "filter", str, "").strip()
+        sample = param(params, "sample", int, 0)
+        if sample < 0:
+            raise InvalidParamsError("sample must be 0 (every packet) or more")
         f = self._require_file()
         catalog = self._catalog(ctx)
         entry = catalog.lookup(name)
@@ -108,19 +115,33 @@ class FilterHelpMixin(DissectionMixin):
                 raise FilterError(error, {"expr": flt})
         key = f"{name}\0{flt}"
         cached = self._field_values.get(key)
+        sampled = False
+        if cached is None and sample:
+            sampled = sample < f.frame_count() or self._indexing is not None
+            if sampled:
+                key = f"{key}\0{sample}"
+                cached = self._field_values.get(key)
         if cached is None:
-            cached = self._count_field_values(name, flt, ctx)
+            cached = self._count_field_values(name, flt, ctx, sample if sampled else 0)
             if self._indexing is None:
                 self._field_values.put(key, cached)
-        result = {**cached, "values": cached["values"][:limit], "type": entry.get("type", "")}
+        result = {
+            **cached,
+            "values": cached["values"][:limit],
+            "type": entry.get("type", ""),
+            "sampled": sampled,
+        }
         if flt:
             result["filter"] = flt
         return result
 
-    def _count_field_values(self, name: str, flt: str, ctx: RequestContext) -> dict[str, Any]:
+    def _count_field_values(
+        self, name: str, flt: str, ctx: RequestContext, sample: int = 0
+    ) -> dict[str, Any]:
         f = self._require_file()
-        total = max(f.frame_count(), 1)
+        total = max(min(f.frame_count(), sample) if sample else f.frame_count(), 1)
         argv = f.tshark.argv(
+            *(["-c", str(sample)] if sample else []),
             "-Y",
             f"({name}) && ({flt})" if flt else name,
             "-T",
@@ -136,12 +157,14 @@ class FilterHelpMixin(DissectionMixin):
             capture=str(f.path),
         )
         result = StreamResult()
-        ctx.progress({"phase": "values", "fraction": 0.0})
+        # A sample is the filter bar's background pass: no busy bar for it.
+        if not sample:
+            ctx.progress({"phase": "values", "fraction": 0.0})
 
         def cells() -> Any:
             for i, raw in enumerate(stream_lines(argv, result, ctx.token)):
                 number, _, cell = raw.decode("utf-8", "replace").partition("\t")
-                if i % 1000 == 0 and number.isdigit():
+                if not sample and i % 1000 == 0 and number.isdigit():
                     ctx.progress({"phase": "values", "fraction": min(int(number) / total, 1.0)})
                 yield cell
 

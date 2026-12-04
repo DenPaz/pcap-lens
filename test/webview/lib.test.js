@@ -708,12 +708,120 @@ suite("webview lib: autocomplete", () => {
     }
   });
 
-  test("no completions inside strings or where a value is expected", () => {
-    assert.equal(ctx('http.host == "ex').kind, "none");
-    assert.equal(ctx('http.host == "a \\" b').kind, "none");
-    assert.equal(ctx("ip.src == ").kind, "none");
-    assert.equal(ctx("ip.src == 10").kind, "none");
+  test("value context after a field and a comparison, quoted or not", () => {
+    assert.deepEqual(ctx("ip.src == "), {
+      kind: "value",
+      prefix: "",
+      start: 10,
+      end: 10,
+      field: "ip.src",
+      quoted: false,
+    });
+    assert.deepEqual(ctx("ip.src==10.0"), {
+      kind: "value",
+      prefix: "10.0",
+      start: 8,
+      end: 12,
+      field: "ip.src",
+      quoted: false,
+    });
+    // An address with colons is one value; the whole of it is replaced.
+    assert.deepEqual(ctx("eth.dst eq 00:11:22 && ip", 13), {
+      kind: "value",
+      prefix: "00",
+      start: 11,
+      end: 19,
+      field: "eth.dst",
+      quoted: false,
+    });
+    // In a string: from its opening quote to its closing one.
+    assert.deepEqual(ctx('http.host == "exa" && tcp', 17), {
+      kind: "value",
+      prefix: "exa",
+      start: 13,
+      end: 18,
+      field: "http.host",
+      quoted: true,
+    });
+    assert.deepEqual(ctx('dns.qry.name contains "a \\" b'), {
+      kind: "value",
+      prefix: 'a \\" b',
+      start: 22,
+      end: 29,
+      field: "dns.qry.name",
+      quoted: true,
+    });
+  });
+
+  test("no completions inside other strings, regexes, sets or a lone value", () => {
+    assert.equal(ctx('http.host matches "ex').kind, "none");
+    assert.equal(ctx('"loose').kind, "none");
+    assert.notEqual(ctx("tcp.port in {80 4").kind, "value");
     assert.equal(ctx("80").kind, "none");
+  });
+
+  test("value suggestions: as the filter writes them, typed start first", () => {
+    const values = [
+      { value: "www.example.com", count: 9 },
+      { value: "example.com", count: 4 },
+      { value: "api.test", count: 2 },
+      { value: "example.com" },
+      { value: "mail.example.org" },
+    ];
+    assert.deepEqual(
+      lib.valueSuggestions(values, "FT_STRING", "ex").map((v) => v.value),
+      ['"example.com"', '"www.example.com"', '"mail.example.org"'],
+    );
+    assert.deepEqual(lib.valueSuggestions(values, "FT_STRING", '"EX', 1), [
+      { label: '"example.com"', value: '"example.com"', count: 4 },
+    ]);
+    assert.deepEqual(
+      lib.valueSuggestions([{ value: "True" }, { value: "False" }], "FT_BOOLEAN", ""),
+      [
+        { label: "1", value: "1" },
+        { label: "0", value: "0" },
+      ],
+    );
+    assert.deepEqual(
+      lib
+        .valueSuggestions([{ value: "10.0.0.1", count: 3 }], "FT_IPv4", "10.0.")
+        .map((v) => v.value),
+      ["10.0.0.1"],
+    );
+  });
+
+  test("a detail tree's field values, for the suggestions", () => {
+    const tree = [
+      {
+        name: "ip",
+        show: "",
+        children: [
+          { name: "ip.src", show: "10.0.0.1" },
+          { name: "ip.dst", show: "10.0.0.2" },
+          { name: "_ws.expert", show: "x" },
+          { label: "Text item" },
+        ],
+      },
+      {
+        name: "ip",
+        children: [
+          { name: "ip.src", show: "10.0.0.1" },
+          { name: "ip.src", show: "10.9.9.9" },
+        ],
+      },
+    ];
+    assert.deepEqual(
+      [...lib.treeFieldValues(tree)],
+      [
+        ["ip.src", ["10.0.0.1", "10.9.9.9"]],
+        ["ip.dst", ["10.0.0.2"]],
+      ],
+    );
+    assert.deepEqual(
+      [...lib.treeFieldValues(tree, 1)].find(([n]) => n === "ip.src"),
+      ["ip.src", ["10.0.0.1"]],
+    );
+    assert.equal(lib.treeFieldValues(tree, 20, 2).size, 1, "stops after maxNodes nodes");
   });
 
   test("operator suggestions filter by prefix", () => {
@@ -1570,6 +1678,28 @@ suite("webview lib: coloring", () => {
       lib.sequenceSummary({ streams: 0, messages: 0 }),
       "No packet has the sequence field",
     );
+  });
+
+  test("bytesLayout and byteGroupEnds: the bytes pane's rows", () => {
+    assert.deepEqual(lib.bytesLayout(undefined), { perRow: 16, group: 8, wrap: true });
+    assert.deepEqual(lib.bytesLayout({ perRow: 8, group: 4, wrap: false }), {
+      perRow: 8,
+      group: 4,
+      wrap: false,
+    });
+    assert.deepEqual(lib.bytesLayout({ perRow: 100, group: 16 }), {
+      perRow: 16,
+      group: 0,
+      wrap: true,
+    });
+    const gaps = (layout) =>
+      Array.from({ length: layout.perRow }, (_, c) => c).filter((c) =>
+        lib.byteGroupEnds(c, layout),
+      );
+    assert.deepEqual(gaps({ perRow: 16, group: 8 }), [7]);
+    assert.deepEqual(gaps({ perRow: 16, group: 4 }), [3, 7, 11]);
+    assert.deepEqual(gaps({ perRow: 10, group: 4 }), [3, 7]);
+    assert.deepEqual(gaps({ perRow: 16, group: 0 }), []);
   });
 
   test("paneLayout and splitterOrientations: where the panes go", () => {

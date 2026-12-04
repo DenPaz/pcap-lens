@@ -6,6 +6,7 @@ import { registerOpenFileCommand } from "./commands/openFile";
 import { registerPluginCommands } from "./commands/plugins";
 import { registerProfileCommands } from "./commands/profiles";
 import { registerFirewallCommands } from "./commands/firewall";
+import { registerWiresharkCommands } from "./commands/wireshark";
 import { consumePrefsChange, registerPrefsCommands } from "./commands/prefs";
 import { registerProtocolCommands } from "./commands/protocols";
 import { keyStore, registerDecryptionCommands } from "./commands/decryption";
@@ -27,6 +28,7 @@ import {
   RELOAD_KEYS,
   SECTION,
   readColoringStyle,
+  readBytesLayout,
   readListDensity,
   readPaneLayout,
   readQuickDetail,
@@ -132,6 +134,7 @@ export function activate(context: vscode.ExtensionContext): PcapViewerApi {
   registerPluginCommands(context, p, log);
   registerProfileCommands(context, p, log);
   registerFirewallCommands(context, p);
+  registerWiresharkCommands(context, p, log);
   registerPrefsCommands(context, p, log);
   registerProtocolCommands(context, p, log);
   registerSetupCommands(context, log, p);
@@ -184,6 +187,11 @@ export function activate(context: vscode.ExtensionContext): PcapViewerApi {
       if (e.affectsConfiguration(`${SECTION}.listDensity`)) {
         for (const s of p.allSessions) {
           s.setListDensity(readListDensity(s.uri));
+        }
+      }
+      if (e.affectsConfiguration(`${SECTION}.bytesPane`)) {
+        for (const s of p.allSessions) {
+          s.setBytesLayout(readBytesLayout(s.uri));
         }
       }
       if (
