@@ -14,7 +14,9 @@ commit) that made it. The format follows
   PCAP Lens agent, else answer in a Markdown editor. _Compare Captures with
   AI…_ asks the agent for a baseline outside the workspace too. `@pcap` and
   `pcapViewer.ai.askIn: pcap` are deprecated, and `@pcap` says so once a
-  window.
+  window. [b5dd9c3]
+
+[b5dd9c3]: https://github.com/DenPaz/pcap-lens/commit/b5dd9c3
 
 ## 0.40.1 — 2026-12-04
 
