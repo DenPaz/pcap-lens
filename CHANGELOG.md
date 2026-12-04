@@ -7,6 +7,8 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.40.0 — 2026-12-04
+
 ### Added
 
 - _PCAP: Open in Wireshark_ (also in the editor's `…` menu) opens the capture
