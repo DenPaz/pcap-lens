@@ -12,19 +12,26 @@ commit) that made it. The format follows
 - _PCAP: Open in Wireshark_ (also in the editor's `…` menu) opens the capture
   in the Wireshark app with the viewer's filter, selected packet and Wireshark
   profile; `pcapViewer.wiresharkPath` names it when it isn't found.
+  [e3dd877]
 - The filter bar suggests values: after `field ==` (and the other comparisons
   but `matches` and `in`) it lists the values the capture holds, most
   frequent first with their packet counts, quoted as the filter needs them,
-  then values seen in the packets you opened.
+  then values seen in the packets you opened. [b4ba608]
 - The bytes pane's layout: `pcapViewer.bytesPane.bytesPerRow` and `groupSize`
   set the bytes per row and where the wider gaps go, and on a narrow pane the
-  text goes under the hex (`bytesPane.wrapText`).
+  text goes under the hex (`bytesPane.wrapText`). [51f4b57]
 
 ### Changed
 
 - _PCAP: Show Log_ lists every backend request that took a second or more,
   and every one that failed, with how long it took and why it failed (never
   its filters or packet data), so a slow statistic or detail can be traced.
+  [ae1824c]
+
+[e3dd877]: https://github.com/DenPaz/pcap-lens/commit/e3dd877
+[b4ba608]: https://github.com/DenPaz/pcap-lens/commit/b4ba608
+[51f4b57]: https://github.com/DenPaz/pcap-lens/commit/51f4b57
+[ae1824c]: https://github.com/DenPaz/pcap-lens/commit/ae1824c
 
 ## 0.39.1 — 2026-12-02
 
