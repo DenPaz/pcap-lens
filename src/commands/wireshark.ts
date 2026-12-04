@@ -10,7 +10,12 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import type { PcapEditorProvider } from "../pcapEditor";
 import { whereLabel } from "../remote";
-import { wiresharkArgs, wiresharkCandidates, wiresharkFileFor } from "../wiresharkApp";
+import {
+  wiresharkArgs,
+  wiresharkCandidates,
+  wiresharkCaptureProblem,
+  wiresharkFileFor,
+} from "../wiresharkApp";
 
 const DOWNLOAD = "https://www.wireshark.org/download.html";
 const SETTING = "wiresharkPath";
@@ -110,6 +115,19 @@ export async function openInWireshark(
     void vscode.window.showInformationMessage("Open a capture first.");
     return undefined;
   }
+  const problem = wiresharkCaptureProblem(
+    session.uri.scheme,
+    path.posix.basename(session.uri.path),
+  );
+  if (problem) {
+    if (!options.dryRun) {
+      const choice = await vscode.window.showWarningMessage(problem, "Open a Copy");
+      if (choice === "Open a Copy") {
+        void vscode.commands.executeCommand("pcapViewer.openCopy", session.uri);
+      }
+    }
+    return undefined;
+  }
   const found = findWireshark(session.tsharkPath);
   const configured = found.configured;
   let program = found.program;
@@ -153,7 +171,8 @@ export async function openInWireshark(
   }
   try {
     await start(program, args);
-    log.info(`started Wireshark: ${[program, ...args].join(" ")}`);
+    // Not its arguments: the capture's path and the filter can say too much.
+    log.info(`started Wireshark (${program})`);
   } catch (err) {
     void vscode.window.showErrorMessage(
       `Wireshark didn't start (${program}): ${err instanceof Error ? err.message : String(err)}`,

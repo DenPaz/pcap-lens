@@ -49,10 +49,14 @@ const observed = new Map();
 const MAX_OBSERVED_FIELDS = 256;
 const MAX_OBSERVED_VALUES = 40;
 
-/** A new capture (or reload): values of the old one no longer apply. */
+/**
+ * A new capture (or reload): values of the old one no longer apply, nor does
+ * a list still open (picking a value would put the old one into the filter).
+ */
 export function resetValueSuggestions() {
   fieldValues.clear();
   observed.clear();
+  hideSuggest(); // (and drops an answer still on its way)
 }
 
 /**

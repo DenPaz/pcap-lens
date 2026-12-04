@@ -935,7 +935,10 @@ VALUE_SAMPLE}` (10,000) once per field and load (`fieldValues`, cleared
   is cached (then `sampled: false`); a sampled pass reports no progress
   (no busy bar while typing); the basic view reads the first N packets the
   same way. Picking an operator or a value opens what comes next (its
-  values, then `&&`/`||`), as Crumbs' completion does.
+  values, then `&&`/`||`), as Crumbs' completion does. `init` closes an
+  open list (`resetValueSuggestions` → `hideSuggest`): it stayed until the
+  focus left the box, so a value of the capture before could be picked
+  (Codex review of the 0.40.0 PR).
 - **Per-capture settings**: `luaScripts`, `dissectorsFolder`, `decodeAs` and
   `prefs` are `resource`-scoped and always read with the capture's URI
   (`readSettings(session.uri)`, `getSetting`), so multi-root folders can differ.
@@ -1548,7 +1551,10 @@ fields -e frame.number` (with `-q` alone tshark decrypts nothing and
   or the download page. Remote windows other than WSL ask first (an SSH
   machine or a container has no screen). `{filter, frame, dryRun}` skip
   the viewer's state and the start (smoke test, with `wiresharkPath` set
-  to VS Code's own executable).
+  to VS Code's own executable). A capture not on disk (`vsls:`, an archive)
+  is refused with _Open a Copy_ (`wiresharkCaptureProblem`: its `fsPath`
+  names no file), and the log says Wireshark started, never its arguments
+  (the path and filter; Codex review of the 0.40.0 PR).
 - **Enabled Protocols** (`protocols.py`, `enabled_protocols`,
   `protocolsModel.ts`, `commands/protocols.ts`): `open {protocols,
 heuristics}` (`pcapViewer.enabledProtocols` / `heuristicDissectors`,

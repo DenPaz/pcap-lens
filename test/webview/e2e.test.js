@@ -598,6 +598,34 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.keyboard.type('http.host matches "e');
     await page.waitForTimeout(300);
     assert.ok(await page.$eval("#suggest", (s) => s.classList.contains("hidden")));
+    // A reload (or another capture) closes the old capture's values: picking
+    // one would put a value of the old capture into the filter (Codex review).
+    await page.fill("#filter-input", "");
+    await page.keyboard.type("ip.src == ");
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    const info = await client.request(
+      "open",
+      { path: path.join(ROOT, "test", "fixtures", "http.pcap"), columns: ["tcp.stream"] },
+      { timeoutMs: 0 },
+    );
+    await post({
+      type: "init",
+      info,
+      columns: customCols,
+      layout,
+      timeFormat: "relative",
+      quickDetail: { after: 20000, window: 300 },
+      filter: "",
+      history: ["tcp.port == 80"],
+      savedFilters,
+      elapsedMs: 12,
+      names: "Names: MAC",
+    });
+    // At once, not only when the focus leaves the box (init moves it to the list).
+    assert.deepEqual(
+      await page.$eval("#suggest", (s) => [s.classList.contains("hidden"), s.children.length]),
+      [true, 0],
+    );
     await page.fill("#filter-input", "");
   });
 

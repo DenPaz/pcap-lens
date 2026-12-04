@@ -1187,6 +1187,18 @@ suite("PCAP Lens smoke test", () => {
       await vscode.commands.executeCommand("vscode.openWith", remote, "pcapViewer.editor");
       const original = await waitFor(() => api.provider.allSessions.find(isRemote));
       assert.equal(original.backend, undefined, "no backend for a file tshark can't read");
+      // Nor does Wireshark get it (its fsPath is no file; Codex review).
+      original.reveal();
+      await waitFor(() => (api.provider.activeSession === original ? true : undefined));
+      await config.update("wiresharkPath", process.execPath, vscode.ConfigurationTarget.Global);
+      try {
+        const launch = await vscode.commands.executeCommand("pcapViewer.openInWireshark", {
+          dryRun: true,
+        });
+        assert.equal(launch, undefined, "Wireshark isn't started on a capture not on disk");
+      } finally {
+        await config.update("wiresharkPath", undefined, vscode.ConfigurationTarget.Global);
+      }
       const copy = await vscode.commands.executeCommand<vscode.Uri>("pcapViewer.openCopy", remote);
       assert.equal(path.basename(copy.fsPath), "http.pcap");
       assert.notEqual(copy.fsPath, session.uri.fsPath, "the first copy was closed: a new one");

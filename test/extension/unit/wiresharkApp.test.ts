@@ -2,6 +2,7 @@ import * as assert from "node:assert/strict";
 import {
   wiresharkArgs,
   wiresharkCandidates,
+  wiresharkCaptureProblem,
   wiresharkFileFor,
   wiresharkProgram,
 } from "../../../src/wiresharkApp";
@@ -86,5 +87,12 @@ suite("Open in Wireshark", () => {
       "x",
     ]);
     assert.deepEqual(wiresharkArgs({ capture: "x", frame: 0 }), ["-r", "x"]);
+  });
+
+  test("only a capture on disk opens in Wireshark", () => {
+    assert.equal(wiresharkCaptureProblem("file", "a.pcap"), null);
+    const problem = wiresharkCaptureProblem("vsls", "a.pcap");
+    assert.match(problem ?? "", /a\.pcap isn't a file on disk \(vsls:\)/);
+    assert.match(problem ?? "", /Open a copy/);
   });
 });
