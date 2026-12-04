@@ -14,7 +14,7 @@ import {
 } from "./columns.js";
 import { refreshRows, resetView, scheduleRender, setRowHeight } from "./list.js";
 import { gotoFrame, showComment } from "./comments.js";
-import { clearDetail } from "./detail.js";
+import { clearDetail, setBytesLayout } from "./detail.js";
 import { applyFilter, setHistory, validateSoon } from "./filterbar.js";
 import { showSavedMenu, suggest } from "./autocomplete.js";
 import { runCommand } from "./navigation.js";
@@ -101,6 +101,9 @@ window.addEventListener("message", (event) => {
       break;
     case "paneLayout":
       applyPaneLayout(msg.layout, msg.bytes !== false);
+      break;
+    case "bytesLayout":
+      setBytesLayout(msg.layout);
       break;
     case "indexProgress":
       onIndexProgress(msg);

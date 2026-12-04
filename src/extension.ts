@@ -28,6 +28,7 @@ import {
   RELOAD_KEYS,
   SECTION,
   readColoringStyle,
+  readBytesLayout,
   readListDensity,
   readPaneLayout,
   readQuickDetail,
@@ -186,6 +187,11 @@ export function activate(context: vscode.ExtensionContext): PcapViewerApi {
       if (e.affectsConfiguration(`${SECTION}.listDensity`)) {
         for (const s of p.allSessions) {
           s.setListDensity(readListDensity(s.uri));
+        }
+      }
+      if (e.affectsConfiguration(`${SECTION}.bytesPane`)) {
+        for (const s of p.allSessions) {
+          s.setBytesLayout(readBytesLayout(s.uri));
         }
       }
       if (

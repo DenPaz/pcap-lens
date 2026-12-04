@@ -372,6 +372,35 @@ export function normalizePaneLayout(raw: unknown): PaneLayout {
   return PANE_LAYOUTS.find((l) => l === raw) ?? "below";
 }
 
+/**
+ * The bytes pane's rows (pcapViewer.bytesPane.*): bytes per row, bytes per
+ * group (a wider gap after each; 0 = none) and whether the text column goes
+ * under the hex when the pane is too narrow for both (adapted from Crumbs).
+ */
+export interface BytesLayout {
+  perRow: number;
+  group: number;
+  wrap: boolean;
+}
+
+export const DEFAULT_BYTES_LAYOUT: BytesLayout = { perRow: 16, group: 8, wrap: true };
+export const MIN_BYTES_PER_ROW = 4;
+export const MAX_BYTES_PER_ROW = 64;
+
+export function normalizeBytesLayout(raw: {
+  perRow?: unknown;
+  group?: unknown;
+  wrap?: unknown;
+}): BytesLayout {
+  const int = (v: unknown, min: number, max: number) =>
+    typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : undefined;
+  const perRow =
+    int(raw.perRow, MIN_BYTES_PER_ROW, MAX_BYTES_PER_ROW) ?? DEFAULT_BYTES_LAYOUT.perRow;
+  // A group as wide as the row (or wider) is no group: 0.
+  const group = int(raw.group, 0, MAX_BYTES_PER_ROW) ?? DEFAULT_BYTES_LAYOUT.group;
+  return { perRow, group: group >= perRow ? 0 : group, wrap: raw.wrap !== false };
+}
+
 /** Where analysis panels open (pcapViewer.panelPlacement): beside the capture or below it. */
 export const PANEL_PLACEMENTS = ["beside", "below"] as const;
 export type PanelPlacement = (typeof PANEL_PLACEMENTS)[number];

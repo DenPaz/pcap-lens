@@ -230,6 +230,8 @@ export const state = {
   diagramValues: saved.diagramValues === true,
   activeSource: 0,
   rowHeight: 22,
+  /** The bytes pane's rows (pcapViewer.bytesPane.*, lib.bytesLayout). */
+  bytesLayout: lib.bytesLayout(undefined),
   /** Where the panes go (pcapViewer.paneLayout; the last one, until the host says). */
   paneLayout: lib.paneLayout(saved.paneLayout),
   /** The bytes pane is shown (pcapViewer.showBytesPane). */

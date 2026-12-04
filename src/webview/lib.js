@@ -78,6 +78,34 @@
   }
 
   /**
+   * The bytes pane's rows (pcapViewer.bytesPane.*, as settingsModel's
+   * normalizeBytesLayout): bytes per row (4–64, else 16), bytes per group (a
+   * wider gap after each; 0, or a group as wide as the row, = none) and
+   * whether the text goes under the hex when both don't fit.
+   *
+   * @param {unknown} raw @returns {{perRow: number, group: number, wrap: boolean}}
+   */
+  function bytesLayout(raw) {
+    const o = /** @type {Record<string, unknown>} */ (raw && typeof raw === "object" ? raw : {});
+    /** @param {unknown} v @param {number} min @param {number} max */
+    const int = (v, min, max) =>
+      typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : undefined;
+    const perRow = int(o.perRow, 4, 64) ?? 16;
+    const group = int(o.group, 0, 64) ?? 8;
+    return { perRow, group: group >= perRow ? 0 : group, wrap: o.wrap !== false };
+  }
+
+  /**
+   * Whether the byte in column `col` (0-based) of a row ends a group and gets
+   * the wider gap: not after the row's last byte.
+   *
+   * @param {number} col @param {{perRow: number, group: number}} layout
+   */
+  function byteGroupEnds(col, layout) {
+    return layout.group > 0 && (col + 1) % layout.group === 0 && col + 1 < layout.perRow;
+  }
+
+  /**
    * Scroll position that makes row `index` visible (minimal movement), or the
    * current position if it already is.
    *
@@ -4402,6 +4430,8 @@
     computeWindow,
     scrollTopForIndex,
     densityRowHeight,
+    bytesLayout,
+    byteGroupEnds,
     sequenceSummary,
     filterSegments,
     filterErrorText,

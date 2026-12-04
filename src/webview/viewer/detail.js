@@ -686,6 +686,53 @@ export function revealPath(path) {
 /** @type {{src: number, bytes: HTMLElement[], ascii: HTMLElement[], marked: number[]} | null} */
 let hex = null;
 
+/** A row's width with the text beside the hex (0 = not measured since the last render). */
+let bytesWidth = 0;
+
+/**
+ * Put the text column under the hex when the pane is too narrow for both
+ * (pcapViewer.bytesPane.wrapText, adapted from Crumbs). A row is measured
+ * once per render, side by side (rows are `max-content` wide then), so
+ * toggling the class can't flip back and forth.
+ */
+function fitBytesText() {
+  const view = el.bytesView;
+  const row = /** @type {HTMLElement | null} */ (view.querySelector(".hex-row"));
+  if (!state.bytesLayout.wrap || !row) {
+    view.classList.remove("wrap-text");
+    return;
+  }
+  if (!bytesWidth) {
+    view.classList.remove("wrap-text");
+    bytesWidth = row.getBoundingClientRect().width;
+  }
+  const style = getComputedStyle(view);
+  const room = view.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  view.classList.toggle("wrap-text", room > 0 && bytesWidth > room);
+}
+
+new ResizeObserver(() => fitBytesText()).observe(el.bytesView);
+
+/**
+ * `pcapViewer.bytesPane.*` from the host: redraw the bytes shown.
+ *
+ * @param {unknown} raw
+ */
+export function setBytesLayout(raw) {
+  const next = lib.bytesLayout(raw);
+  const was = state.bytesLayout;
+  state.bytesLayout = next;
+  if (next.perRow === was.perRow && next.group === was.group) {
+    fitBytesText(); // (only the wrapping changed, or nothing)
+    return;
+  }
+  if (hex) {
+    const src = hex.src;
+    hex = null; // (showSource keeps a source that is already shown)
+    showSource(src);
+  }
+}
+
 /** @param {{name: string, hex: string}[]} sources */
 function renderSourceTabs(sources) {
   el.bytesTabs.replaceChildren();
@@ -722,21 +769,28 @@ function showSource(src) {
   /** @type {HTMLElement[]} */
   const asciiEls = [];
   const frag = document.createDocumentFragment();
-  for (let off = 0; off < data.length; off += 16) {
+  const layout = state.bytesLayout;
+  const perRow = layout.perRow;
+  /** @param {number} col */
+  const byteClass = (col) => "b" + (lib.byteGroupEnds(col, layout) ? " gap" : "");
+  for (let off = 0; off < data.length; off += perRow) {
     const row = document.createElement("div");
     row.className = "hex-row";
+    // Offset and bytes stay on one line; the text may go under them (fitBytesText).
+    const bytesPart = document.createElement("span");
+    bytesPart.className = "hex";
     const offEl = document.createElement("span");
     offEl.className = "off";
     offEl.textContent = lib.formatOffset(off, data.length);
-    row.append(offEl);
+    bytesPart.append(offEl);
     const ascii = document.createElement("span");
     ascii.className = "ascii";
-    for (let i = off; i < Math.min(off + 16, data.length); i++) {
+    for (let i = off; i < Math.min(off + perRow, data.length); i++) {
       const b = document.createElement("span");
-      b.className = "b" + (i - off === 7 ? " gap" : "");
+      b.className = byteClass(i - off);
       b.dataset.i = String(i);
       b.textContent = data[i].toString(16).padStart(2, "0");
-      row.append(b);
+      bytesPart.append(b);
       byteEls.push(b);
       const a = document.createElement("span");
       a.className = "a";
@@ -746,16 +800,19 @@ function showSource(src) {
       asciiEls.push(a);
     }
     // Pad short final rows so the ASCII column lines up.
-    for (let i = data.length; i < off + 16; i++) {
+    for (let i = data.length; i < off + perRow; i++) {
       const pad = document.createElement("span");
-      pad.className = "b" + (i - off === 7 ? " gap" : "");
+      pad.className = byteClass(i - off);
       pad.textContent = "  ";
-      row.append(pad);
+      bytesPart.append(pad);
     }
-    row.append(ascii);
+    row.append(bytesPart, ascii);
     frag.append(row);
   }
+  el.bytesView.style.setProperty("--off-chars", String(lib.formatOffset(0, data.length).length));
   el.bytesView.replaceChildren(frag);
+  bytesWidth = 0;
+  fitBytesText();
   hex = { src, bytes: byteEls, ascii: asciiEls, marked: [] };
   if (state.selectedNodeId !== null) {
     const entry = nodeIndex.get(state.selectedNodeId);

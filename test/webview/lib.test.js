@@ -1572,6 +1572,28 @@ suite("webview lib: coloring", () => {
     );
   });
 
+  test("bytesLayout and byteGroupEnds: the bytes pane's rows", () => {
+    assert.deepEqual(lib.bytesLayout(undefined), { perRow: 16, group: 8, wrap: true });
+    assert.deepEqual(lib.bytesLayout({ perRow: 8, group: 4, wrap: false }), {
+      perRow: 8,
+      group: 4,
+      wrap: false,
+    });
+    assert.deepEqual(lib.bytesLayout({ perRow: 100, group: 16 }), {
+      perRow: 16,
+      group: 0,
+      wrap: true,
+    });
+    const gaps = (layout) =>
+      Array.from({ length: layout.perRow }, (_, c) => c).filter((c) =>
+        lib.byteGroupEnds(c, layout),
+      );
+    assert.deepEqual(gaps({ perRow: 16, group: 8 }), [7]);
+    assert.deepEqual(gaps({ perRow: 16, group: 4 }), [3, 7, 11]);
+    assert.deepEqual(gaps({ perRow: 10, group: 4 }), [3, 7]);
+    assert.deepEqual(gaps({ perRow: 16, group: 0 }), []);
+  });
+
   test("paneLayout and splitterOrientations: where the panes go", () => {
     assert.deepEqual(lib.PANE_LAYOUTS, ["below", "stacked", "beside"]);
     assert.equal(lib.paneLayout("stacked"), "stacked");

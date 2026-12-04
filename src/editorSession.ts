@@ -26,6 +26,7 @@ import {
   Settings,
   getSetting,
   readColoringStyle,
+  readBytesLayout,
   readListDensity,
   readPaneLayout,
   readQuickDetail,
@@ -63,6 +64,7 @@ import { MenuCommand, buildCommandMenu } from "./commandMenu";
 import {
   ColoringRule,
   ColoringStyle,
+  BytesLayout,
   ListDensity,
   normalizePaneLayout,
   PaneLayout,
@@ -257,6 +259,7 @@ export class PcapEditorSession {
           this.post({ type: "commands", commands: this.menuCommands });
           this.setColoringStyle(readColoringStyle(this.uri));
           this.setListDensity(readListDensity(this.uri));
+          this.setBytesLayout(readBytesLayout(this.uri));
           this.setPaneLayout(readPaneLayout(this.uri));
           this.setFilterButtons(readSettings().filterButtons);
         }
@@ -1821,6 +1824,10 @@ export class PcapEditorSession {
 
   setListDensity(density: ListDensity): void {
     this.post({ type: "listDensity", density });
+  }
+
+  setBytesLayout(layout: BytesLayout): void {
+    this.post({ type: "bytesLayout", layout });
   }
 
   setPaneLayout(p: { layout: PaneLayout; bytes: boolean }): void {

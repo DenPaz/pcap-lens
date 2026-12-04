@@ -105,6 +105,7 @@ Everything is under **PCAP Lens** in the Settings editor; IDs start with
 | `tlsKeyLogFile`, `wiresharkProfile`                    | TLS key log; the Wireshark profile tshark uses          |
 | `columns`, `columnLayout`, `timeFormat`, `listDensity` | The packet list                                         |
 | `paneLayout`, `showBytesPane`, `panelPlacement`        | Where the details, bytes and report panels go           |
+| `bytesPane.*`                                          | The bytes pane's bytes per row, groups and wrapping     |
 | `coloringRules`, `coloringStyle`                       | Coloring rules and how they are drawn                   |
 | `savedFilters`, `filterButtons`                        | Named filters and one-click filter buttons              |
 | `nameResolution.*`                                     | Which names to show; `external` allows DNS lookups      |

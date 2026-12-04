@@ -3804,6 +3804,18 @@ action (null = disabled), checked, children, title}` and `"-"`
   Reset Pane Sizes; picking posts `setPaneLayout`, the host writes the
   settings (`updateSetting`) and every viewer gets them back. The webview
   state keeps the last layout, so a reload doesn't flash the default.
+  **Bytes pane rows** (`pcapViewer.bytesPane.bytesPerRow` 4–64,
+  `groupSize` (0 = no gaps; a group as wide as the row is none),
+  `wrapText`; `normalizeBytesLayout` / `lib.bytesLayout`, posted as
+  `bytesLayout {layout}` like `listDensity`; adapted from Crumbs, 2026-12):
+  `showSource` builds each `.hex-row` as `span.hex` (offset and bytes,
+  `lib.byteGroupEnds` gives `.gap`) and `span.ascii`; a changed width or
+  group redraws the source shown. `fitBytesText` (after each draw and on a
+  `ResizeObserver`) measures one row once per draw with the text beside
+  (rows are `width: max-content`), then sets `#bytes-view.wrap-text` when
+  that is wider than the pane: the text becomes a block under the bytes,
+  indented by `--off-chars` (the offset's digits, set through CSSOM). Only
+  the viewer's pane: Show Packet Bytes and the packet window keep 16.
 - **List density** (`pcapViewer.listDensity`: compact, normal, comfortable;
   posted as `listDensity` on "ready" and on change, like `coloringStyle`):
   `lib.densityRowHeight` (20/22/26 px) → `setRowHeight` sets

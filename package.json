@@ -1879,6 +1879,25 @@
           ],
           "markdownDescription": "Where analysis panels (statistics, Follow Stream, VoIP, Export Objects…) open. A panel already open stays where it is; drag a tab to move it."
         },
+        "pcapViewer.bytesPane.bytesPerRow": {
+          "type": "integer",
+          "default": 16,
+          "minimum": 4,
+          "maximum": 64,
+          "markdownDescription": "How many bytes a row of the packet bytes pane shows."
+        },
+        "pcapViewer.bytesPane.groupSize": {
+          "type": "integer",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 64,
+          "markdownDescription": "A wider gap after every this many bytes in a row of the packet bytes pane (`0`: no gaps)."
+        },
+        "pcapViewer.bytesPane.wrapText": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When the packet bytes pane is too narrow for the hex and its text side by side, show the text under the hex."
+        },
         "pcapViewer.showBytesPane": {
           "type": "boolean",
           "default": true,

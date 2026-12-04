@@ -12,6 +12,9 @@ commit) that made it. The format follows
 - _PCAP: Open in Wireshark_ (also in the editor's `…` menu) opens the capture
   in the Wireshark app with the viewer's filter, selected packet and Wireshark
   profile; `pcapViewer.wiresharkPath` names it when it isn't found.
+- The bytes pane's layout: `pcapViewer.bytesPane.bytesPerRow` and `groupSize`
+  set the bytes per row and where the wider gaps go, and on a narrow pane the
+  text goes under the hex (`bytesPane.wrapText`).
 
 ### Changed
 

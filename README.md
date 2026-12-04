@@ -65,7 +65,8 @@ dissector you pick).
   `Ctrl+Left`, or its menu; `Shift+Right` opens one field's whole subtree)
   stay in effect for the next packets.
   The panes go below, stacked or beside the list, with or without the bytes
-  (the toolbar's _Pane Layout_ button).
+  (the toolbar's _Pane Layout_ button); the bytes pane's row width and byte
+  groups are yours to set, and on a narrow pane the text goes under the hex.
 - **Packet diagram**: each header drawn 32 bits a row, every field to the
   bit, as in Wireshark.
 - **Show Packet Bytes**: a field's bytes decoded (Base64, gzip/deflate, hex,
@@ -277,7 +278,7 @@ The most used:
 | `enabledProtocols`, `heuristicDissectors`              | Protocols and heuristics switched on or off                          |
 | `tlsKeyLogFile`, `wiresharkProfile`                    | TLS key log; Wireshark profile tshark uses                           |
 | `columns`, `columnLayout`, `timeFormat`, `listDensity` | The packet list                                                      |
-| `paneLayout`, `showBytesPane`                          | Where the details and bytes go                                       |
+| `paneLayout`, `showBytesPane`, `bytesPane.*`           | Where the details and bytes go; bytes per row and group              |
 | `panelPlacement`                                       | Panels beside the capture or below it                                |
 | `coloringRules`, `coloringStyle`                       | Coloring rules and how they are drawn                                |
 | `savedFilters`, `filterButtons`                        | Named filters and filter buttons                                     |
