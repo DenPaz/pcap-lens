@@ -7,6 +7,12 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+### Changed
+
+- _PCAP: Show Log_ lists every backend request that took a second or more,
+  and every one that failed, with how long it took and why it failed (never
+  its filters or packet data), so a slow statistic or detail can be traced.
+
 ## 0.39.1 — 2026-12-02
 
 ### Fixed

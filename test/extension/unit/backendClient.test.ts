@@ -14,10 +14,18 @@ import {
   RpcError,
   findPython,
   pythonCandidates,
+  requestLogLine,
   uvCandidates,
 } from "../../../src/backendClient";
 
-import { FIXTURES, HAVE_TSHARK, makeClient, startIsolated, testPython } from "./backendTesting";
+import {
+  FIXTURES,
+  HAVE_TSHARK,
+  logs,
+  makeClient,
+  startIsolated,
+  testPython,
+} from "./backendTesting";
 
 function isAlive(pid: number): boolean {
   try {
@@ -112,6 +120,45 @@ suite("BackendClient", function () {
       "C:\\Users\\u\\.local\\bin\\uv.exe",
       "C:\\Users\\u\\.cargo\\bin\\uv.exe",
     ]);
+  });
+
+  test("the log gets a line for a slow or failed request, never its parameters", () => {
+    assert.equal(requestLogLine(3, "list_packets", 40, 1000), null, "quick and fine: no line");
+    assert.equal(requestLogLine(3, "stats", 2345, 1000), "request 3 stats: ok in 2.3 s");
+    assert.equal(requestLogLine(4, "ping", 12.4, 0), "request 4 ping: ok in 12 ms");
+    const failed = new RpcError("tshark failed: Malformed\nmore lines", ErrorCodes.TsharkFailed);
+    assert.equal(
+      requestLogLine(5, "packet_detail", 80, 1000, failed),
+      "request 5 packet_detail: TsharkFailed (-32002) after 80 ms: tshark failed: Malformed",
+    );
+    for (const code of [
+      ErrorCodes.RequestCancelled,
+      ErrorCodes.Indexing,
+      ErrorCodes.BackendExited,
+    ]) {
+      assert.equal(requestLogLine(6, "set_filter", 5000, 1000, new RpcError("x", code)), null);
+    }
+    assert.match(
+      requestLogLine(7, "x", 1, 1000, new RpcError("odd", -1)) ?? "",
+      /^request 7 x: error \(-1\) after 1 ms: odd$/,
+    );
+  });
+
+  test("requests are logged as they finish", async () => {
+    const logged = makeClient({ slowRequestMs: 0 });
+    startIsolated(logged);
+    try {
+      const before = logs.length;
+      await logged.request("ping", { secret: "10.1.2.3" });
+      await assert.rejects(logged.request("nope"));
+      const lines = logs.slice(before).filter((l) => l.startsWith("request "));
+      assert.equal(lines.length, 2, lines.join("\n"));
+      assert.match(lines[0], /^request \d+ ping: ok in \d+ ms$/);
+      assert.match(lines[1], /^request \d+ nope: MethodNotFound \(-32601\) after /);
+      assert.ok(!lines.join("").includes("10.1.2.3"), "parameters stay out of the log");
+    } finally {
+      await logged.dispose();
+    }
   });
 
   test("unknown methods reject with MethodNotFound", async () => {

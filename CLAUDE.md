@@ -808,7 +808,14 @@ function/value/string` (the debugger's and outline's theme colours) and
   `INITIALIZE_TIMEOUT_MS` (2 min): a first run after installing or updating
   Wireshark took over 30 s on macOS (the system checks the app bundle), then
   60 ms. After `SLOW_START_MS` (5 s) the overlay says so; a backend whose
-  `initialize` failed is stopped at once.
+  `initialize` failed is stopped at once. **Request log**
+  (`requestLogLine`, from `BackendClient.settle`): every request that took
+  `SLOW_REQUEST_MS` (1 s) or more gets "request N method: ok in 2.3 s",
+  every failure its error code's name, code and first line, as a warning;
+  cancellations, IndexingError and requests lost with an exited backend
+  stay out. Never the parameters or results (filters, packet numbers,
+  packet data). Adapted from Crumbs (2026-12), whose log lists every
+  request with its timing.
 - **Basic view** (`src/basicCapture.ts`, pure Node; `PcapEditorSession.showBasic`):
   when Python or tshark is missing (`fail` with a setting), the host reads
   the capture itself instead of only showing the error: pcap (both byte

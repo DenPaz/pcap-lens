@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { BackendClient, findPython } from "../../../src/backendClient";
+import { BackendClient, BackendOptions, findPython } from "../../../src/backendClient";
 
 export const ROOT = path.resolve(__dirname, "../../../..");
 export const FIXTURES = path.join(ROOT, "test", "fixtures");
@@ -29,7 +29,7 @@ export function testPython(): string | undefined {
   return process.env.PCAP_VIEWER_PYTHON ?? (fs.existsSync(venv) ? venv : undefined);
 }
 
-export function makeClient(): BackendClient {
+export function makeClient(options: Partial<BackendOptions> = {}): BackendClient {
   const py = findPython(testPython());
   if ("error" in py) {
     throw new Error(py.error);
@@ -39,6 +39,7 @@ export function makeClient(): BackendClient {
     backendDir: path.join(ROOT, "backend"),
     logger,
     defaultTimeoutMs: 30_000,
+    ...options,
   });
 }
 
