@@ -7,18 +7,22 @@ commit) that made it. The format follows
 
 ## Unreleased
 
-## 0.40.0 — 2026-12-04
+## 0.40.1 — 2026-12-04
+
+0.40.0 was never published: a review of its release found three problems in
+its new features, and 0.40.1 holds them with the fixes.
 
 ### Added
 
 - _PCAP: Open in Wireshark_ (also in the editor's `…` menu) opens the capture
   in the Wireshark app with the viewer's filter, selected packet and Wireshark
-  profile; `pcapViewer.wiresharkPath` names it when it isn't found.
-  [e3dd877]
+  profile; `pcapViewer.wiresharkPath` names it when it isn't found. For a
+  capture that isn't on disk (Live Share, an archive) it offers to open a
+  copy. [e3dd877] [fe09620]
 - The filter bar suggests values: after `field ==` (and the other comparisons
   but `matches` and `in`) it lists the values the capture holds, most
   frequent first with their packet counts, quoted as the filter needs them,
-  then values seen in the packets you opened. [b4ba608]
+  then values seen in the packets you opened. [b4ba608] [fe09620]
 - The bytes pane's layout: `pcapViewer.bytesPane.bytesPerRow` and `groupSize`
   set the bytes per row and where the wider gaps go, and on a narrow pane the
   text goes under the hex (`bytesPane.wrapText`). [51f4b57]
@@ -34,6 +38,7 @@ commit) that made it. The format follows
 [b4ba608]: https://github.com/DenPaz/pcap-lens/commit/b4ba608
 [51f4b57]: https://github.com/DenPaz/pcap-lens/commit/51f4b57
 [ae1824c]: https://github.com/DenPaz/pcap-lens/commit/ae1824c
+[fe09620]: https://github.com/DenPaz/pcap-lens/commit/fe09620
 
 ## 0.39.1 — 2026-12-02
 

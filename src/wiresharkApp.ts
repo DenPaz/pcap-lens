@@ -89,6 +89,17 @@ export function wiresharkFileFor(
 }
 
 /**
+ * Why Wireshark can't open the capture, or null: like tshark, it reads only
+ * files on disk, and a capture from another file system (`vsls:`, an archive)
+ * has no path it could read (`Uri.fsPath` still gives one).
+ */
+export function wiresharkCaptureProblem(scheme: string, name: string): string | null {
+  return scheme === "file"
+    ? null
+    : `${name} isn't a file on disk (${scheme}:), and Wireshark can only open files. Open a copy of it, then open the copy in Wireshark.`;
+}
+
+/**
  * Wireshark's arguments: the profile first (`-C`, as for tshark), the
  * capture, the viewer's display filter (`-Y`) and the selected packet
  * (`-g`, "go to packet").
