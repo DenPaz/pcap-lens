@@ -13,6 +13,13 @@ The filter bar takes Wireshark's display filter syntax:
 - **Autocomplete** from tshark's own field list (your Lua dissectors' fields
   too), with each field's type and description. `Tab` takes the first
   suggestion, `Ctrl+Space` lists operators; `Enter` always applies.
+- **Values**: after `field ==` (or `!=`, `contains`, `<`…; not `matches`
+  or `in`) the list offers the values the capture holds, most frequent
+  first, with how many packets have each, written as the filter needs them
+  (strings quoted, booleans `1`/`0`). They are counted in the first 10,000
+  packets (the count says so), or in all of them once the Filter Builder
+  counted that field; values in the packets you opened come after them.
+  Picking a value opens `&&` and `||` next.
 - **History, saved filters and buttons**: the ★ button saves the filter or
   picks a saved one (`pcapViewer.savedFilters`); the toolbar's **+** adds a
   one-click filter button (`pcapViewer.filterButtons`).

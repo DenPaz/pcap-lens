@@ -918,7 +918,24 @@ function/value/string` (the debugger's and outline's theme colours) and
   filter unless a suggestion was picked with the arrows; `Tab` takes the
   first suggestion. Operators are only offered right after a space (or on
   `Ctrl+Space`). Context detection (`lib.completionContext`) is heuristic:
-  field / comparison operator / logical operator / none (strings, values).
+  field / comparison operator / logical operator / value / none.
+  **Values** (adapted from Crumbs, 2026-12): after a field and a
+  comparison (`VALUE_COMPARISONS`: not `matches`, `~` or `in`), unquoted
+  (`VALUE_CHARS`: an address with colons is one value) or in the string
+  after one (`quoted`: from its opening quote to its closing one, which a
+  pick replaces), `autocomplete.js` asks `field_values {field, sample:
+VALUE_SAMPLE}` (10,000) once per field and load (`fieldValues`, cleared
+  on init; a failure other than "not a field" isn't kept, since the
+  capture may not be open yet) and adds the values of packets shown
+  (`lib.treeFieldValues` over each detail, `observeFieldValues`: 40 per
+  field, 256 fields), "seen" after the capture's counted ones;
+  `lib.valueSuggestions` writes them as `filterLiteral` does (strings
+  quoted, booleans 1/0) and puts those starting with what is typed first.
+  `sample` makes the pass `-c N`, unless the Filter Builder's whole count
+  is cached (then `sampled: false`); a sampled pass reports no progress
+  (no busy bar while typing); the basic view reads the first N packets the
+  same way. Picking an operator or a value opens what comes next (its
+  values, then `&&`/`||`), as Crumbs' completion does.
 - **Per-capture settings**: `luaScripts`, `dissectorsFolder`, `decodeAs` and
   `prefs` are `resource`-scoped and always read with the capture's URI
   (`readSettings(session.uri)`, `getSetting`), so multi-root folders can differ.

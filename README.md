@@ -98,8 +98,9 @@ dissector you pick).
 
 - **Display filters** in Wireshark syntax, validated as you type (the part
   tshark refuses is underlined and its reason shown, fields, operators and
-  values in colour), with autocomplete from tshark's fields (Lua ones too),
-  history, saved filters and one-click **filter buttons**.
+  values in colour), with autocomplete from tshark's fields (Lua ones too)
+  and, after `==`, the values the capture holds, history, saved filters and
+  one-click **filter buttons**.
 - **Filter builder**: find a field by name or description, pick a relation
   and a value seen in the capture.
 - **Streaming filters** show matches as they are found; when nothing

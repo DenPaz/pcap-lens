@@ -955,12 +955,15 @@
    * - `field`: the cursor is in (or starting) a field/protocol name
    * - `operator`: after a field name, a comparison operator is expected
    * - `logical`: after a complete comparison, `&&`/`||` is expected
-   * - `none`: inside a string, a value, or anything else
+   * - `value`: after `field ==` (and the other comparisons but `matches`,
+   *   `~` and `in`), or in the string after one: `field`, and `quoted` when
+   *   the cursor is in a string (start is then its opening quote)
+   * - `none`: anything else
    *
    * `start`/`end` delimit the word under the cursor, which a completion replaces.
    *
    * @param {string} text @param {number} cursor
-   * @returns {{kind: "field" | "operator" | "logical" | "none", prefix: string, start: number, end: number}}
+   * @returns {{kind: "field" | "operator" | "logical" | "value" | "none", prefix: string, start: number, end: number, field?: string, quoted?: boolean}}
    */
   function completionContext(text, cursor) {
     const before = text.slice(0, cursor);
@@ -975,7 +978,40 @@
     const prefix = text.slice(start, cursor);
     const none = { kind: /** @type {const} */ ("none"), prefix, start, end };
     if (insideString(before)) {
-      return none;
+      const quote = openingQuote(before);
+      const field = comparedField(before.slice(0, quote));
+      if (!field) {
+        return none;
+      }
+      const close = closingQuote(text, cursor);
+      return {
+        kind: /** @type {const} */ ("value"),
+        prefix: before.slice(quote + 1),
+        start: quote,
+        end: close < 0 ? cursor : close + 1,
+        field,
+        quoted: true,
+      };
+    }
+    // A value under the cursor: an address or a number holds ":" and the like.
+    let vStart = cursor;
+    while (vStart > 0 && VALUE_CHARS.test(before[vStart - 1])) {
+      vStart--;
+    }
+    const field = comparedField(before.slice(0, vStart));
+    if (field) {
+      let vEnd = cursor;
+      while (vEnd < text.length && VALUE_CHARS.test(text[vEnd])) {
+        vEnd++;
+      }
+      return {
+        kind: /** @type {const} */ ("value"),
+        prefix: before.slice(vStart),
+        start: vStart,
+        end: vEnd,
+        field,
+        quoted: false,
+      };
     }
     const prev = previousToken(before.slice(0, start));
     const prevIsValue =
@@ -1004,6 +1040,156 @@
       return { kind: "logical", prefix, start, end };
     }
     return { kind: "operator", prefix, start, end };
+  }
+
+  /** Characters of a value typed without quotes (addresses, numbers, names). */
+  const VALUE_CHARS = /[^\s()!&|=<>~"{},]/;
+  /** Comparisons whose values the filter bar suggests (not regexes or sets). */
+  const VALUE_COMPARISONS = new Set([
+    "==",
+    "!=",
+    ">",
+    "<",
+    ">=",
+    "<=",
+    "eq",
+    "ne",
+    "gt",
+    "lt",
+    "ge",
+    "le",
+    "contains",
+    "===",
+    "!==",
+    "~=",
+  ]);
+
+  /**
+   * The field compared at the end of `head` ("ip.src == " → "ip.src"), or
+   * null when `head` doesn't end with a field and a comparison.
+   *
+   * @param {string} head @returns {string | null}
+   */
+  function comparedField(head) {
+    const op = previousToken(head);
+    if (op === null || !VALUE_COMPARISONS.has(op.toLowerCase())) {
+      return null;
+    }
+    const before = head.trimEnd();
+    const field = previousToken(before.slice(0, before.length - op.length));
+    return field !== null && /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(field) && !isKeyword(field)
+      ? field
+      : null;
+  }
+
+  /** @param {string} word */
+  function isKeyword(word) {
+    return LOGICAL_WORDS.has(word.toLowerCase()) || COMPARISON_WORDS.has(word.toLowerCase());
+  }
+
+  /** Where the string `before` ends in opened (its unescaped opening quote). @param {string} before */
+  function openingQuote(before) {
+    let open = -1;
+    for (let i = 0; i < before.length; i++) {
+      if (before[i] === "\\" && open >= 0) {
+        i++;
+      } else if (before[i] === '"') {
+        open = open >= 0 ? -1 : i;
+      }
+    }
+    return open;
+  }
+
+  /** The unescaped quote closing a string at or after `from`, or -1. @param {string} text @param {number} from */
+  function closingQuote(text, from) {
+    for (let i = from; i < text.length; i++) {
+      if (text[i] === "\\") {
+        i++;
+      } else if (text[i] === '"') {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * The filter bar's value suggestions for `field`: `values` (the capture's
+   * most frequent first, then ones seen in packets shown, without repeats),
+   * written as the filter needs them (`filterLiteral`: strings quoted,
+   * booleans 1/0), those starting with what is typed first, then those
+   * containing it, at most `max`.
+   *
+   * @param {{value: string, count?: number}[]} values
+   * @param {string} type @param {string} prefix @param {number} [max]
+   * @returns {{label: string, value: string, count?: number}[]}
+   */
+  function valueSuggestions(values, type, prefix, max = 50) {
+    const typed = prefix.replace(/^"/, "").replace(/"$/, "").toLowerCase();
+    const seen = new Set();
+    /** @type {{label: string, value: string, count?: number, rank: number}[]} */
+    const items = [];
+    for (const v of values) {
+      if (!v.value || seen.has(v.value)) {
+        continue;
+      }
+      seen.add(v.value);
+      const text = v.value.toLowerCase();
+      const rank = !typed || text.startsWith(typed) ? 0 : text.includes(typed) ? 1 : -1;
+      if (rank < 0) {
+        continue;
+      }
+      const literal = filterLiteral(type, v.value);
+      items.push({
+        label: literal,
+        value: literal,
+        ...(v.count !== undefined ? { count: v.count } : {}),
+        rank,
+      });
+    }
+    return items
+      .map((item, i) => ({ item, i }))
+      .sort((a, b) => a.item.rank - b.item.rank || a.i - b.i)
+      .slice(0, max)
+      .map(({ item }) => {
+        const { rank, ...rest } = item;
+        void rank;
+        return rest;
+      });
+  }
+
+  /**
+   * The values of named fields in a packet's detail tree (the filter bar
+   * suggests them too: Crumbs' "observed values"), at most `perField` each,
+   * looking at the first `maxNodes` nodes.
+   *
+   * @param {{name?: string, show?: string, children?: any[]}[]} tree
+   * @param {number} [perField] @param {number} [maxNodes]
+   * @returns {Map<string, string[]>}
+   */
+  function treeFieldValues(tree, perField = 20, maxNodes = 5000) {
+    /** @type {Map<string, string[]>} */
+    const out = new Map();
+    let seen = 0;
+    /** @param {any[]} nodes */
+    const walk = (nodes) => {
+      for (const n of nodes) {
+        if (++seen > maxNodes) {
+          return;
+        }
+        if (n.name && n.show !== undefined && n.show !== "" && !n.name.startsWith("_ws.")) {
+          const list = out.get(n.name) ?? [];
+          if (list.length < perField && !list.includes(n.show) && n.show.length <= 512) {
+            list.push(n.show);
+            out.set(n.name, list);
+          }
+        }
+        if (n.children) {
+          walk(n.children);
+        }
+      }
+    };
+    walk(tree);
+    return out;
   }
 
   /** @param {string} before */
@@ -4471,6 +4657,8 @@
     subtreeKeys,
     topLevelOf,
     completionContext,
+    valueSuggestions,
+    treeFieldValues,
     operatorSuggestions,
     applyCompletion,
     friendlyType,

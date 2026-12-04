@@ -205,6 +205,32 @@ def test_field_values(service: PcapService, ctx: RequestContext, fixtures: Path)
 
 
 @pytest.mark.tshark
+def test_field_values_sample(service: PcapService, ctx: RequestContext, fixtures: Path) -> None:
+    """The filter bar's value suggestions read the first packets only (-c),
+    unless the whole count is cached."""
+    service.open({"path": str(fixtures / "mixed.pcapng")}, ctx)
+    whole = service.field_values({"field": "ip.addr"}, ctx)
+    assert whole["sampled"] is False
+    service._field_values.clear()
+    progress: list[dict[str, object]] = []
+    first = service.field_values(
+        {"field": "frame.number", "sample": 3}, RequestContext(progress=progress.append)
+    )
+    assert first["sampled"] is True
+    assert progress == [], "a sample runs in the background: no busy bar"
+    assert sorted(v["value"] for v in first["values"]) == ["1", "2", "3"]
+    assert first["packets"] == 3
+    # A sample at least as large as the capture is the whole count.
+    assert service.field_values({"field": "frame.number", "sample": 1000}, ctx)["sampled"] is False
+    # With the whole count cached, a sample answers with it.
+    service.field_values({"field": "ip.addr"}, ctx)
+    sampled = service.field_values({"field": "ip.addr", "sample": 3}, ctx)
+    assert sampled["sampled"] is False and sampled["packets"] == whole["packets"]
+    with pytest.raises(InvalidParamsError, match="sample"):
+        service.field_values({"field": "ip.addr", "sample": -1}, ctx)
+
+
+@pytest.mark.tshark
 def test_field_index_words(opened: PcapService, ctx: RequestContext) -> None:
     fields = opened.field_index({"words": "time to live", "limit": 3}, ctx)["fields"]
     assert fields[0]["name"] == "ip.ttl"

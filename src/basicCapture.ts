@@ -785,6 +785,7 @@ export class BasicCapture {
     filter: string,
     limit: number,
     ctx: BasicRequestContext,
+    sample = 0,
   ): Promise<Record<string, unknown>> {
     const type = basicFieldType(field);
     if (type === undefined) {
@@ -795,9 +796,13 @@ export class BasicCapture {
     const counts = new Map<string, number>();
     let packets = 0;
     let more = 0;
-    for (let number = 1; number <= this.count; number++) {
+    // The filter bar's suggestions read the first `sample` packets only.
+    const last = sample > 0 ? Math.min(sample, this.count) : this.count;
+    for (let number = 1; number <= last; number++) {
       if (number % FILTER_YIELD === 0) {
-        ctx.progress?.(number / this.count, "values");
+        if (!sample) {
+          ctx.progress?.(number / last, "values"); // (a sample is the filter bar's, in the background)
+        }
         await breather();
         if (ctx.cancelled) {
           throw new BasicCancelledError();
@@ -834,6 +839,7 @@ export class BasicCapture {
       packets,
       distinct: counts.size,
       more,
+      sampled: last < this.count,
       ...(filter ? { filter } : {}),
     };
   }
@@ -2253,6 +2259,7 @@ export function basicRequest(
         strParam(params, "filter").trim(),
         Math.max(1, Math.min(intParam(params, "limit", MAX_VALUES), MAX_VALUES)),
         ctx,
+        Math.max(0, intParam(params, "sample", 0)),
       );
     case "filter_hints":
       return capture.filterHints(strParam(params, "expr").trim(), ctx);

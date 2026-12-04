@@ -545,7 +545,8 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     await page.keyboard.press("Enter");
     assert.equal(await page.inputValue("#filter-input"), "ip.src == ");
     await page.keyboard.type("93.184.216.34");
-    await page.waitForSelector("#suggest.hidden", { state: "attached" }); // no suggestions for values
+    // (A complete value: nothing more to suggest.)
+    await page.waitForSelector("#suggest.hidden", { state: "attached" });
     await page.keyboard.press("Enter");
     await page.waitForFunction(() =>
       /Displayed: 5/.test(document.querySelector("#status-left").textContent),
@@ -553,6 +554,51 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     assert.ok(
       hostLog.some((m) => m.type === "filterApplied" && m.expr === "ip.src == 93.184.216.34"),
     );
+  });
+
+  test("values are suggested after a field and a comparison, as the filter needs them", async () => {
+    await page.fill("#filter-input", "");
+    await page.focus("#filter-input");
+    await page.keyboard.type("ip.src == ");
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    assert.deepEqual(await suggestions(), [
+      { label: "192.168.1.10", detail: "6 packets", desc: "" },
+      { label: "93.184.216.34", detail: "5 packets", desc: "" },
+    ]);
+    // Typing narrows them; Tab takes one.
+    await page.keyboard.type("93");
+    await page.waitForFunction(
+      () => document.querySelectorAll("#suggest:not(.hidden) .suggest-item").length === 1,
+    );
+    await page.keyboard.press("Tab");
+    assert.equal(await page.inputValue("#filter-input"), "ip.src == 93.184.216.34 ");
+    // Then the logical operators, as after any complete comparison.
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    assert.equal((await suggestions())[0].label, "&&");
+    await page.keyboard.press("Escape");
+    // Strings quoted; in a string, the string is replaced and closed.
+    await page.fill("#filter-input", "");
+    await page.keyboard.type('http.host == "ex');
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    assert.deepEqual(await suggestions(), [
+      { label: '"example.com"', detail: "1 packet", desc: "" },
+    ]);
+    await page.keyboard.press("Tab");
+    assert.equal(await page.inputValue("#filter-input"), 'http.host == "example.com" ');
+    await page.waitForSelector("#filter-input.valid");
+    await page.keyboard.press("Escape");
+    // Booleans as the filter writes them.
+    await page.fill("#filter-input", "");
+    await page.keyboard.type("tcp.flags.syn == ");
+    await page.waitForSelector("#suggest:not(.hidden) .suggest-item");
+    assert.deepEqual((await suggestions()).map((i) => i.label).sort(), ["0", "1"]);
+    await page.keyboard.press("Escape");
+    // No values for a regex.
+    await page.fill("#filter-input", "");
+    await page.keyboard.type('http.host matches "e');
+    await page.waitForTimeout(300);
+    assert.ok(await page.$eval("#suggest", (s) => s.classList.contains("hidden")));
+    await page.fill("#filter-input", "");
   });
 
   test("arrow keys, Tab and Escape drive the dropdown", async () => {

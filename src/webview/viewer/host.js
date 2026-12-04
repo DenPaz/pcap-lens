@@ -16,7 +16,7 @@ import { refreshRows, resetView, scheduleRender, setRowHeight } from "./list.js"
 import { gotoFrame, showComment } from "./comments.js";
 import { clearDetail, setBytesLayout } from "./detail.js";
 import { applyFilter, setHistory, validateSoon } from "./filterbar.js";
-import { showSavedMenu, suggest } from "./autocomplete.js";
+import { resetValueSuggestions, showSavedMenu, suggest } from "./autocomplete.js";
 import { runCommand } from "./navigation.js";
 import { resetEmptyHints } from "./empty.js";
 import { leaveAskMode, onAiSuggestions, setAiAvailable } from "./ai.js";
@@ -200,6 +200,7 @@ el.basicReload.addEventListener("click", () => vscode.postMessage({ type: "reloa
 function onInit(msg) {
   leaveAskMode(true);
   resetEmptyHints();
+  resetValueSuggestions();
   state.info = msg.info;
   // The backend lists the seven base columns first, then any custom ones.
   state.baseColumns = msg.info.columns.slice(0, 7);

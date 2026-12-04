@@ -10,6 +10,7 @@ import { decorateFrameLink, frameLinkTarget, loadFieldTypes } from "./navigation
 import { scheduleRender } from "./list.js";
 import { persist } from "./status.js";
 import { showNotice } from "./filterbar.js";
+import { observeFieldValues } from "./autocomplete.js";
 
 /** @param {number} frame */
 /**
@@ -173,6 +174,7 @@ function showDetail(detail) {
   // An Expand All still running on the quick view goes on in the exact one.
   const resumeExpandAll = sameFrame && expandingAll && !capped;
   state.detail = detail;
+  observeFieldValues(detail.tree);
   showDetailNote(
     detail.approximate ? `${quickNote(detail)} Loading the exact view` : "",
     !!detail.approximate,
