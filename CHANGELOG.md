@@ -7,6 +7,12 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+### Added
+
+- _PCAP: Open in Wireshark_ (also in the editor's `…` menu) opens the capture
+  in the Wireshark app with the viewer's filter, selected packet and Wireshark
+  profile; `pcapViewer.wiresharkPath` names it when it isn't found.
+
 ### Changed
 
 - _PCAP: Show Log_ lists every backend request that took a second or more,

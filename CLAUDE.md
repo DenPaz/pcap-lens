@@ -241,7 +241,8 @@ wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   `src/wiresharkProfile.ts` Wireshark profiles: the setting's name, the
   pickers' rows, what an import writes (pure); `src/commands/profiles.ts`.
   `src/firewall.ts` firewall ACL rules for a packet (pure);
-  `src/commands/firewall.ts`.
+  `src/commands/firewall.ts`. `src/wiresharkApp.ts` where the Wireshark
+  app is and its arguments (pure); `src/commands/wireshark.ts`.
   `src/protocolsModel.ts` Enabled Protocols' states and overrides (pure);
   `src/commands/protocols.ts`. `src/decryptionKeys.ts` decryption keys'
   shapes, labels and checks (pure); `src/commands/decryption.ts` the key
@@ -1517,6 +1518,20 @@ fields -e frame.number` (with `-q` alone tshark decrypts nothing and
   and kind (MAC source, IP source, IP destination, destination port,
   source + port), deny/allow and inbound/outbound toggled with the
   QuickPick's title buttons; picking one copies it, nothing runs.
+- **Open in Wireshark** (`pcapViewer.openInWireshark`, adapted from
+  Crumbs, 2026-12): the Wireshark app, started detached (`spawn`, `detached`,
+  `unref`), on `session.uri` with `wiresharkArgs`: `-C` the session's
+  profile first, `-r`, `-Y` the viewer's filter, `-g` the selected packet.
+  The host finds it (the basic view has no backend): `pcapViewer.wiresharkPath`
+  (`wiresharkFileFor`: quotes, `~`, an app bundle or a folder; machine-
+  overridable and in `restrictedConfigurations`, like `tsharkPath`), else
+  the first of `wiresharkCandidates` on disk: beside `session.tsharkPath`
+  (the backend's `initialize` answer), PATH (`Wireshark`, `wireshark`), the
+  install folders. Not found: _Locate Wireshark…_ (saved in user settings)
+  or the download page. Remote windows other than WSL ask first (an SSH
+  machine or a container has no screen). `{filter, frame, dryRun}` skip
+  the viewer's state and the start (smoke test, with `wiresharkPath` set
+  to VS Code's own executable).
 - **Enabled Protocols** (`protocols.py`, `enabled_protocols`,
   `protocolsModel.ts`, `commands/protocols.ts`): `open {protocols,
 heuristics}` (`pcapViewer.enabledProtocols` / `heuristicDissectors`,

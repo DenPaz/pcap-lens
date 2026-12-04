@@ -99,7 +99,7 @@ Everything is under **PCAP Lens** in the Settings editor; IDs start with
 
 | Setting                                                | What it does                                            |
 | ------------------------------------------------------ | ------------------------------------------------------- |
-| `tsharkPath`, `pythonPath`                             | The tools to use (empty: found automatically)           |
+| `tsharkPath`, `pythonPath`, `wiresharkPath`            | The tools to use (empty: found automatically)           |
 | `luaScripts`, `dissectorsFolder`, `decodeAs`, `prefs`  | Dissection, per workspace folder                        |
 | `enabledProtocols`, `heuristicDissectors`              | Protocols and heuristics switched on or off             |
 | `tlsKeyLogFile`, `wiresharkProfile`                    | TLS key log; the Wireshark profile tshark uses          |

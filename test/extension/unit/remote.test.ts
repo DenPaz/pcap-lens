@@ -65,6 +65,7 @@ suite("remote windows", () => {
     for (const key of [
       "pcapViewer.pythonPath",
       "pcapViewer.tsharkPath",
+      "pcapViewer.wiresharkPath",
       "pcapViewer.luaScripts",
       "pcapViewer.dissectorsFolder",
     ]) {

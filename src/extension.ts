@@ -6,6 +6,7 @@ import { registerOpenFileCommand } from "./commands/openFile";
 import { registerPluginCommands } from "./commands/plugins";
 import { registerProfileCommands } from "./commands/profiles";
 import { registerFirewallCommands } from "./commands/firewall";
+import { registerWiresharkCommands } from "./commands/wireshark";
 import { consumePrefsChange, registerPrefsCommands } from "./commands/prefs";
 import { registerProtocolCommands } from "./commands/protocols";
 import { keyStore, registerDecryptionCommands } from "./commands/decryption";
@@ -132,6 +133,7 @@ export function activate(context: vscode.ExtensionContext): PcapViewerApi {
   registerPluginCommands(context, p, log);
   registerProfileCommands(context, p, log);
   registerFirewallCommands(context, p);
+  registerWiresharkCommands(context, p, log);
   registerPrefsCommands(context, p, log);
   registerProtocolCommands(context, p, log);
   registerSetupCommands(context, log, p);

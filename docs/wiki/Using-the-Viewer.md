@@ -75,6 +75,13 @@ Wireshark colors are drawn as a tint or a stripe
   bytes.
 - **Show Packet in New Window** and **Show File Format** (the pcap/pcapng
   blocks of the file itself).
+- **Open in Wireshark** (_PCAP: Open in Wireshark_, the editor's `…` menu):
+  the Wireshark app on the same capture, with the viewer's display filter,
+  selected packet and Wireshark profile. Wireshark is looked for next to
+  tshark, on `PATH` and in its usual install folders; set
+  `pcapViewer.wiresharkPath` (or answer _Locate Wireshark…_) for another
+  one. Unsaved comment edits aren't in the file Wireshark reads. In a
+  remote window it starts on the remote machine.
 - **Compare Packets…**: two packets' trees side by side, differences
   marked; _Only differences_ hides the rest. **F7** and **Shift+F7** (or the
   arrow buttons) step through the fields that differ.

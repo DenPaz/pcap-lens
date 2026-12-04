@@ -162,6 +162,7 @@ suite("PCAP Lens smoke test", () => {
       "pcapViewer.comparePackets",
       "pcapViewer.showPacketInNewWindow",
       "pcapViewer.fileFormat",
+      "pcapViewer.openInWireshark",
       "pcapViewer.exportPdus",
       "pcapViewer.captureToFiles",
       "pcapViewer.captureReport",
@@ -697,6 +698,21 @@ suite("PCAP Lens smoke test", () => {
       ),
       JSON.stringify(rules),
     );
+    // Open in Wireshark: the capture, the selected packet and a filter, with
+    // Wireshark wherever the setting says (CI has no Wireshark app to start).
+    session.reveal();
+    const config = vscode.workspace.getConfiguration("pcapViewer");
+    await config.update("wiresharkPath", process.execPath, vscode.ConfigurationTarget.Global);
+    try {
+      const launch = await vscode.commands.executeCommand<{ program: string; args: string[] }>(
+        "pcapViewer.openInWireshark",
+        { frame: 4, filter: "http", dryRun: true },
+      );
+      assert.equal(launch?.program, process.execPath);
+      assert.deepEqual(launch?.args, ["-r", session.uri.fsPath, "-Y", "http", "-g", "4"]);
+    } finally {
+      await config.update("wiresharkPath", undefined, vscode.ConfigurationTarget.Global);
+    }
     // VoIP Calls: this capture has neither SIP nor RTP.
     session.reveal();
     await vscode.commands.executeCommand("pcapViewer.statistics.voipCalls");

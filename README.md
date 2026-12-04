@@ -73,6 +73,9 @@ dissector you pick).
   YAML or image, whole or a range of its bytes.
 - **Show Packet in New Window** and **Show File Format** (the pcap/pcapng
   blocks of the file itself).
+- **Open in Wireshark**: the Wireshark app on the same capture, with the
+  viewer's display filter, selected packet and profile, for what PCAP Lens
+  doesn't do (_PCAP: Open in Wireshark_, the editor's `…` menu).
 - **Columns**: sort by any column, add custom columns from any field, hide,
   rename, reorder and resize (double-click a column's separator to fit it to
   its contents); row density and time formats of your choice.
@@ -269,7 +272,7 @@ The most used:
 
 | Setting                                                | What it does                                                         |
 | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `tsharkPath`, `pythonPath`                             | Tools to use (empty: auto-detect)                                    |
+| `tsharkPath`, `pythonPath`, `wiresharkPath`            | Tools to use (empty: auto-detect)                                    |
 | `luaScripts`, `dissectorsFolder`, `decodeAs`, `prefs`  | Dissection, per workspace folder                                     |
 | `enabledProtocols`, `heuristicDissectors`              | Protocols and heuristics switched on or off                          |
 | `tlsKeyLogFile`, `wiresharkProfile`                    | TLS key log; Wireshark profile tshark uses                           |
