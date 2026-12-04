@@ -12,8 +12,11 @@ commit) that made it. The format follows
 - _Open in Wireshark_ no longer starts Wireshark on a capture that isn't on
   disk (Live Share, an archive): it offers to open a copy instead. Show Log
   no longer records the capture's path and filter when it starts Wireshark.
+  [fe09620]
 - Value suggestions still open when a capture reloads close, so a value of
-  the capture as it was can't be picked into the new filter.
+  the capture as it was can't be picked into the new filter. [fe09620]
+
+[fe09620]: https://github.com/DenPaz/pcap-lens/commit/fe09620
 
 ## 0.40.0 — 2026-12-04
 
