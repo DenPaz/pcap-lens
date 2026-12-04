@@ -2626,8 +2626,9 @@ stream, sessionId}`. The query stays short: expert rows (sanitized by
   pure: a `file:` URI, quotes, absolute or relative to the active capture's
   folder and the workspace folders; then by file name among open and recent
   captures, then `findFiles` (one match)) only allows a file in a workspace
-  folder, open in the viewer or in Recent Captures (`toolsMayRead`): a tool
-  call mustn't read any file on the machine. An open viewer's backend is
+  folder, open in the viewer, in Recent Captures or picked for a comparison
+  (`toolsMayRead`, `letToolsRead`): a tool call mustn't read any file on the
+  machine. An open viewer's backend is
   used (`viewerOf`); else `ToolCaptures` opens one as the viewer would
   (`openCaptureBackend`, also behind `captureProfile`: settings of the
   capture's folder, saved indexes), at most 2 idle ones, closed after 5 min
@@ -2674,9 +2675,20 @@ stream, sessionId}`. The query stays short: expert rows (sanitized by
   expert row goes as severity, group, protocol and packet numbers, never
   its message (packet text), and only the user's own question (Codex
   review: `defaultExpertQuestion` quotes the message); a VoIP call goes by
-  its number (`#pcapVoipCalls with call N`). A comparison whose other
-  capture the tools may not read (`toolsCanRead`) stays with `@pcap`; a
-  failed open falls back to `@pcap`, then the editor. Under tests
+  its number (`#pcapVoipCalls with call N`). **Leaving `@pcap`** (2026-12,
+  before the Local harness goes): `askRoutes` (aiAgentQuery.ts, pure) says
+  where a button asks, in turn: the agent then the editor, or `@pcap` then
+  the editor only when `askIn` is `pcap` (deprecated in its description) or
+  VS Code lacks the tools API (whose chat still runs participants). Nothing
+  falls back to `@pcap` any more: a failed open, or a request the tools
+  can't take (a call without its voip_calls number, a compared capture not
+  on disk), goes to the editor. The other capture of _Compare Captures with
+  AI…_ goes to the agent wherever it is: the user picked it, so
+  `letToolsRead` (toolCaptures.ts) adds it to the readable places (with the
+  open captures, until VS Code restarts); it went to `@pcap` when outside
+  the workspace (the smoke test compares with a copy in the temp folder and
+  runs `pcap_compare` on it). `@pcap` answers once per window with
+  `PCAP_RETIREMENT_NOTE` where the tools API exists. Under tests
   (`ExtensionMode.Test` only: a query can hold the user's question, and the
   extension's API is open to every extension; Codex review of the 0.37.0
   PR) every chat request a button makes is kept in `chatRequests` (the last

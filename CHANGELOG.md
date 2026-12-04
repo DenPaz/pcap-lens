@@ -7,6 +7,15 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+### Changed
+
+- The viewer's AI commands no longer fall back to `@pcap`, which VS Code stops
+  running when it removes Copilot's Local harness (2027-02): they ask the
+  PCAP Lens agent, else answer in a Markdown editor. _Compare Captures with
+  AI…_ asks the agent for a baseline outside the workspace too. `@pcap` and
+  `pcapViewer.ai.askIn: pcap` are deprecated, and `@pcap` says so once a
+  window.
+
 ## 0.40.1 — 2026-12-04
 
 0.40.0 was never published: a review of its release found three problems in

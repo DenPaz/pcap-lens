@@ -2,7 +2,8 @@
  * The capture a language model tool reads when its `capture` argument names
  * one (a file the user attached with `#file:`/`@file:` or named in chat):
  * finding the file (aiCapturePath.ts), checking the tools may read it (open
- * in the viewer, in Recent Captures, or in a workspace folder), and a backend
+ * in the viewer, picked for a comparison, in Recent Captures, or in a
+ * workspace folder), and a backend
  * for it: its viewer's when open, else one of `ToolCaptures`' own, opened as
  * the viewer would (the capture's folder's settings, the saved indexes) and
  * kept for the next calls (a few at a time, closed after a while unused).
@@ -77,7 +78,21 @@ export async function resolveToolCapture(
   return vscode.Uri.file(file);
 }
 
-/** The workspace folders, open captures and recent captures: the places tools may read from. */
+/**
+ * Captures the user picked for the tools in this window (the other capture of
+ * _Compare Captures with AI…_): readable like an open one until VS Code
+ * restarts, so the agent compares with a file outside the workspace too.
+ */
+const picked = new Set<string>();
+
+/** Let the tools read `uri`, a capture the user picked for them (a file on disk). */
+export function letToolsRead(uri: vscode.Uri): void {
+  if (uri.scheme === "file") {
+    picked.add(uri.fsPath);
+  }
+}
+
+/** The workspace folders, open, picked and recent captures: the places tools may read from. */
 function readablePlaces(
   provider: PcapEditorProvider,
   context: vscode.ExtensionContext,
@@ -86,7 +101,10 @@ function readablePlaces(
     folders: (vscode.workspace.workspaceFolders ?? [])
       .filter((f) => f.uri.scheme === "file")
       .map((f) => f.uri.fsPath),
-    open: provider.allSessions.filter((s) => s.uri.scheme === "file").map((s) => s.uri.fsPath),
+    open: [
+      ...provider.allSessions.filter((s) => s.uri.scheme === "file").map((s) => s.uri.fsPath),
+      ...picked,
+    ],
     recent: parseRecent(context.globalState.get(RECENT_KEY)).map((e) => e.path),
   };
 }

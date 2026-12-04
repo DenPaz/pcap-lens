@@ -7,6 +7,8 @@ import {
   AgentAsk,
   agentQuery,
   askInSetting,
+  askRoutes,
+  PCAP_RETIREMENT_NOTE,
 } from "../../../src/aiAgentQuery";
 import type { ExpertRow } from "../../../src/aiAnomaly";
 
@@ -49,6 +51,24 @@ suite("aiAgentQuery", () => {
     const setting = pkg.contributes.configuration.properties["pcapViewer.ai.askIn"];
     assert.equal(setting.default, "agent");
     assert.deepEqual(setting.enum, ["pcap", "agent"]);
+  });
+
+  test("routes: the agent, then an editor; @pcap only when chosen or without the tools API", () => {
+    assert.deepEqual(askRoutes({ setting: "agent", tools: true }), ["agent", "editor"]);
+    // (a request the agent's tools can't take never falls back to @pcap, which VS Code stops running)
+    assert.deepEqual(askRoutes({ setting: "agent", tools: true, agentCan: false }), ["editor"]);
+    assert.deepEqual(askRoutes({ setting: "agent", tools: false }), ["pcap", "editor"]);
+    assert.deepEqual(askRoutes({ setting: "pcap", tools: true }), ["pcap", "editor"]);
+    assert.deepEqual(askRoutes({ setting: "pcap", tools: true, agentCan: false }), [
+      "pcap",
+      "editor",
+    ]);
+  });
+
+  test("@pcap's note names the date, the agent and that the buttons already use it", () => {
+    assert.match(PCAP_RETIREMENT_NOTE, /2027-02/);
+    assert.match(PCAP_RETIREMENT_NOTE, new RegExp(`\\*\\*${AGENT_MODE}\\*\\* agent`));
+    assert.match(PCAP_RETIREMENT_NOTE, /AI buttons already open it/);
   });
 
   test("the agent's mode is its name in the agent file", () => {

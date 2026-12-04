@@ -55,13 +55,15 @@ the file in words doesn't.
 
 These open Copilot Chat in the PCAP Lens agent with a request that names the
 capture and the tools to use (`#pcapTriage`, `#pcapCompare`…), since VS Code's
-newer chat engine runs agents but no chat participants. Set
-`pcapViewer.ai.askIn` to `pcap` to have them open it with the `@pcap`
-participant instead (`/summary`, `/triage`, `/compare`, `/explain`,
-`/anomaly`), which Copilot's Local harness runs until VS Code removes it in
-2027-02. A VS Code without language model tools asks `@pcap`, and so does a
-comparison with a capture the tools may not read; when chat isn't available,
-the answer goes to a Markdown editor.
+newer chat engine runs agents but no chat participants. A baseline you pick
+for a comparison may be anywhere: the tools may read it for the rest of the
+session. When the chat can't be opened, the answer goes to a Markdown editor.
+
+The `@pcap` chat participant (`/summary`, `/triage`, `/compare`, `/explain`,
+`/anomaly`) is deprecated: only Copilot's Local harness runs it, and VS Code
+removes that in 2027-02. Its first answer in a window says so. Setting
+`pcapViewer.ai.askIn` to `pcap` still sends the viewer's commands to it until
+then, and a VS Code without language model tools still asks it.
 
 ## What is sent, and the settings
 

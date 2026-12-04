@@ -224,14 +224,15 @@ capture data needs your consent first, and addresses become stand-ins such as
   an attached file's own contents to the model as well, whatever PCAP Lens's
   settings say; naming the file in words doesn't. The viewer's AI commands
   (summary, triage, compare, explain packets, _Ask Copilot_ in the panels)
-  ask the PCAP Lens agent, naming the capture and the tools to use; set
-  `pcapViewer.ai.askIn` to `pcap` to have them ask `@pcap` instead (VS Code
-  without the tools API always does).
-- **Filter suggestions** (✨ or `@pcap`), **capture filters** and **Lua
+  ask the PCAP Lens agent, naming the capture and the tools to use, else
+  answer in a Markdown editor. The `@pcap` chat participant is deprecated:
+  VS Code stops running it when it removes Copilot's Local harness
+  (2027-02); only a VS Code without the tools API still asks it.
+- **Filter suggestions** (✨ in the filter bar), **capture filters** and **Lua
   dissectors** from a description, all checked by tshark before use.
-- **Triage** (`@pcap /triage`): ranked findings from 33 checks tshark counts
+- **Triage**: ranked findings from 33 checks tshark counts
   (retransmissions, resets, unanswered requests, errors, scans…).
-- **Compare captures** (`@pcap /compare`) against a baseline,
+- **Compare captures** against a baseline (any file you pick),
   **summaries**, **explain packets** and **Ask Copilot** in the expert, TCP
   graph and VoIP panels.
 - **MCP server** for Claude Code, Claude Desktop, Cursor and VS Code's agent
