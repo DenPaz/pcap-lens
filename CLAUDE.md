@@ -1067,7 +1067,8 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   (`test_taps.py`, five fixtures). **Every `-z` pass builds the protocol
   tree** (`tshark.TREE_FILTER`, `-Y "_ws.malformed || !_ws.malformed"`:
   every packet, no protocol named, so phs gains no row; the shared runner,
-  Follow Stream and `-z hosts`): a dissector caught in a loop is stopped by
+  Follow Stream and `-z hosts`; as `-R` too in Export Objects' `-2` pass,
+  whose first pass builds no tree without one): a dissector caught in a loop is stopped by
   the tree's 1,000,000-item cap with a "Dissector bug" warning, and without
   a tree nothing stops it. tshark 4.2 and 4.6's RDT on a PDU over 64 KiB,
   and 4.6's DLMS and OpenFlow v6 on Wireshark's `rdt`/`cosem`/`openflow_v6`
@@ -1079,7 +1080,11 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   one apart (network.pcap's SCTP is "Malformed" only with a tree); now all
   do, so they share. Cost, 200k packets with TCP analysis on: a report
   alone 10–40% slower (conversations 3.0 → 3.6 s); the summary's six
-  statistics together 7.9–9.6 → 7.4–7.8 s (one pass fewer).
+  statistics together 7.9–9.6 → 7.4–7.8 s (one pass fewer). The harness's
+  last notes on `rdt_coverage` after that are tshark's own output: a JSON
+  dissection export with bytes (`-x`) writes every field's raw bytes, 6.7 GB
+  for packet 43's capped million items (Wireshark's would too), and the
+  detail of that packet passes `MAX_DETAIL_BYTES`.
   200k packets, TCP analysis on, 4 CPUs: capture profile 19.1 → 13.5 s
   (tshark CPU 68 → 43 s), the summary's six statistics 14.6 → 15.2 s (CPU
   34 → 27 s: the server's 4 request threads start the last two too late to

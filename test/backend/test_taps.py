@@ -275,8 +275,8 @@ def test_statistics_asked_for_together_are_the_ones_asked_for_alone(
 def test_a_dissector_caught_in_a_loop_doesnt_hang_the_statistics() -> None:
     """dissector-loop.pcap.gz holds an RDT PDU over 64 KiB, which sends
     tshark's RDT dissector (4.2 and 4.6) into a loop that only the protocol
-    tree's item cap stops: conversations, endpoints, hosts and VoIP's RTP
-    streams ran until killed (the real-capture runs' "timed out while tshark
+    tree's item cap stops: conversations, endpoints, hosts, VoIP's RTP
+    streams and Export Objects ran until killed (the real-capture runs' "timed out while tshark
     was busy" on Wireshark's rdt, cosem and openflow coverage captures)."""
     svc = PcapService()
     token = CancelToken()
@@ -293,6 +293,7 @@ def test_a_dissector_caught_in_a_loop_doesnt_hang_the_statistics() -> None:
         ]:
             assert "rows" in svc.stats(ask, ctx), ask
         assert svc.voip_calls({}, ctx)["calls"] == []
+        assert svc.export_objects({}, ctx)["objects"] == []  # (its -2 pass's first pass)
     finally:
         timer.cancel()
         svc.shutdown()

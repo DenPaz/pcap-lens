@@ -758,7 +758,8 @@ def _exited_cleanly(proc: subprocess.Popen[bytes], token: CancelToken) -> bool:
 # Minimal valid libpcap header (Ethernet link type); used to compile filters
 # without reading the user's capture.
 # A display filter every packet passes, for the ``-z`` passes (statistics,
-# Follow Stream, hosts): a filter makes tshark build the protocol tree, whose
+# Follow Stream, hosts) and, as ``-R``, the first pass of Export Objects'
+# two-pass run: a filter makes tshark build the protocol tree, whose
 # item cap (1,000,000) stops a dissector caught in a loop with a "Dissector
 # bug" warning. Without a tree nothing stops it, and the pass runs until it
 # is killed: tshark 4.2 and 4.6's RDT on a PDU over 64 KiB, 4.6's DLMS and
