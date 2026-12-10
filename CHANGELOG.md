@@ -7,6 +7,8 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.40.2 — 2026-12-10
+
 ### Changed
 
 - The viewer's AI commands no longer fall back to `@pcap`, which VS Code stops
