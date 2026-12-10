@@ -178,10 +178,23 @@ def test_clean_stderr_logs_wiresharks_table_diagnostics(
         "_try_val_to_str_ext_init(): Extended value string 'x' forced to fall back"
     )
     lua = "** (tshark:9) 10:00:00.000001 [Lua WARNING] -- not a table diagnostic"
+    # tshark 5.0 from Homebrew, on every run: wslog's informational levels go too.
+    json = (
+        "** (tshark:2228) 12:01:13.043191 [(none) MESSAGE] -- JSON Dictionary: No "
+        "config.txt or jsonmain.xml in /opt/homebrew/share/wireshark/json (using generic mode)"
+    )
+    info = "** (tshark:5) 10:00:00.000001 [Capture INFO] -- something to know"
+    bug = (
+        "** (tshark:6) 10:00:00.000001 [Epan WARNING] -- Dissector bug, protocol RDT, in "
+        "packet 43: Adding rdt.packet would put more than 1000000 items in the tree"
+    )
     monkeypatch.setattr(ts, "_logged_diagnostics", set())
     with caplog.at_level(logging.INFO, logger="pcap_backend.tshark"):
-        text = clean_stderr(f"{diag}\ntshark: boom\n{older}\n{diag}\n{lua}\n")
-    assert text.split("\n") == ["tshark: boom", lua]
+        text = clean_stderr(
+            f"{json}\n{diag}\ntshark: boom\n{older}\n{diag}\n{lua}\n{info}\n{bug}\n"
+        )
+    assert text.split("\n") == ["tshark: boom", lua, bug]
+    assert any("JSON Dictionary: No config.txt" in r.getMessage() for r in caplog.records)
     logged = [r.getMessage() for r in caplog.records]
     assert sum("'mcc_mnc_codes'" in m and "entry 1771" in m for m in logged) == 1, "logged once"
     assert sum("Extended value string 'x'" in m for m in logged) == 1

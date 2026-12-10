@@ -331,8 +331,14 @@ _NOISE = ("Running as user", "This could be dangerous")
 # linear search: …", tshark 4.6.8 with a 5G capture; "[Epan WARNING]" before
 # value_string.c moved to wsutil). Nothing about the capture or the settings,
 # and nothing the user can change, so they go to the log instead of a warning.
+# So do wslog's informational levels, MESSAGE, INFO, DEBUG and NOISY (tshark
+# 5.0 from Homebrew: "** (tshark:2228) 12:01:13.04 [(none) MESSAGE] -- JSON
+# Dictionary: No config.txt or jsonmain.xml in …/json (using generic mode)",
+# on every run); warnings stay ("Dissector bug", which the details quote).
 _INTERNAL_DIAGNOSTIC = re.compile(
-    r"^\*\* \(\S+:\d+\) .*\[\w+ [A-Z]+\].*\b(?:Extended value string|_val_to_str_ext_init)"
+    r"^\*\* \(\S+:\d+\) [^[]*\[[^\]]* (?:"
+    r"(?:MESSAGE|INFO|DEBUG|NOISY)\]"
+    r"|[A-Z]+\].*\b(?:Extended value string|_val_to_str_ext_init))"
 )
 _logged_diagnostics: set[str] = set()
 
