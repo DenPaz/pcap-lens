@@ -10,7 +10,7 @@ commit) that made it. The format follows
 ### Fixed
 
 - _Compare Captures with AI…_ compares with the baseline you picked, not a
-  file of the same name beside the open capture or in the workspace.
+  file of the same name beside the open capture or in the workspace. [6c02c0f]
 - Conversations, Endpoints, VoIP Calls, Follow Stream, Export Objects, triage
   and the other statistics no longer run until stopped on a capture that
   sends one of tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in
@@ -19,6 +19,7 @@ commit) that made it. The format follows
 
 [f6a3cee]: https://github.com/DenPaz/pcap-lens/commit/f6a3cee
 [edc1dec]: https://github.com/DenPaz/pcap-lens/commit/edc1dec
+[6c02c0f]: https://github.com/DenPaz/pcap-lens/commit/6c02c0f
 
 ## 0.40.2 — 2026-12-10
 
