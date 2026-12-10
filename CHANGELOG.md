@@ -7,6 +7,14 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- Conversations, Endpoints, VoIP Calls, Follow Stream, triage and the other
+  statistics no longer run until stopped on a capture that sends one of
+  tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in some of
+  Wireshark's test captures): tshark now stops such a dissector, as it does
+  when it shows the packet.
+
 ## 0.40.2 — 2026-12-10
 
 ### Changed

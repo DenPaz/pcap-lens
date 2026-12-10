@@ -2264,6 +2264,19 @@ def radius_eap_packets() -> list[Packet]:
     return _stamp([ether() / IP(src="10.0.0.5", dst="10.0.0.1") / udp])
 
 
+def dissector_loop_pcap() -> bytes:
+    """One packet that sends tshark's RDT dissector into a loop (4.2 and 4.6:
+    an RDT PDU over 64 KiB, as in Wireshark's rdt_coverage capture). With a
+    protocol tree its item cap stops the dissector with a "Dissector bug"
+    warning; without one the pass never ends (tshark.TREE_FILTER). An
+    exported PDU (link type 252) for the "rdt" dissector, then zeros."""
+    name = b"rdt\0"
+    pdu = struct.pack(">HH", 12, len(name)) + name + struct.pack(">HH", 0, 0)
+    pdu += b"\x00\x00\x01\x00" + bytes(65_540)
+    header = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 262_144, 252)
+    return header + struct.pack("<IIII", 1_700_000_000, 0, len(pdu), len(pdu)) + pdu
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--large", nargs=2, metavar=("COUNT", "DEST"))
@@ -2310,6 +2323,7 @@ def main() -> None:
     # A truncated file to exercise malformed-capture handling.
     data = (HERE / "http.pcap").read_bytes()
     (HERE / "truncated.pcap").write_bytes(data[: len(data) - 30])
+    (HERE / "dissector-loop.pcap.gz").write_bytes(gzip.compress(dissector_loop_pcap(), mtime=0))
     format_fixtures()
     print(f"fixtures written to {HERE}")
 

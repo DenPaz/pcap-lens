@@ -1060,14 +1060,26 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   then runs its own, so a failing report gets its own error. A report alone
   gets its pass's `RunResult`, checked as before. The key keeps reports
   dissected alike together, since a report's result must not depend on
-  which others were asked for at the same time: same tshark options, both
-  building the protocol tree or neither (`builds_tree`: phs, io,stat and
-  any filtered tap do; network.pcap's SCTP is "Malformed" only with a tree,
-  which changed `sctp,stat` and the expert report beside phs), and both
-  naming `frame` or neither (a filter naming it gives phs a "frame" row).
-  Sentinels with a filter did the same, hence conversation taps. Each
+  which others were asked for at the same time: same tshark options, and
+  both naming `frame` or neither (a filter naming it gives phs a "frame"
+  row). Sentinels with a filter did the same, hence conversation taps. Each
   report of a shared pass equals its solo output byte for byte
-  (`test_taps.py`, five fixtures; a tshark check of `builds_tree` per tap).
+  (`test_taps.py`, five fixtures). **Every `-z` pass builds the protocol
+  tree** (`tshark.TREE_FILTER`, `-Y "_ws.malformed || !_ws.malformed"`:
+  every packet, no protocol named, so phs gains no row; the shared runner,
+  Follow Stream and `-z hosts`): a dissector caught in a loop is stopped by
+  the tree's 1,000,000-item cap with a "Dissector bug" warning, and without
+  a tree nothing stops it. tshark 4.2 and 4.6's RDT on a PDU over 64 KiB,
+  and 4.6's DLMS and OpenFlow v6 on Wireshark's `rdt`/`cosem`/`openflow_v6`
+  coverage captures, ran conversations, endpoints, RTP streams and the AI
+  features built on them until killed (2026-12; `dissector-loop.pcap.gz`,
+  `generate.dissector_loop_pcap`: 140 bytes, an exported PDU for `rdt`
+  then 65,544 zeros). Before, only some taps built a tree (`builds_tree`:
+  phs, io,stat, filtered taps), and the key kept reports with and without
+  one apart (network.pcap's SCTP is "Malformed" only with a tree); now all
+  do, so they share. Cost, 200k packets with TCP analysis on: a report
+  alone 10–40% slower (conversations 3.0 → 3.6 s); the summary's six
+  statistics together 7.9–9.6 → 7.4–7.8 s (one pass fewer).
   200k packets, TCP analysis on, 4 CPUs: capture profile 19.1 → 13.5 s
   (tshark CPU 68 → 43 s), the summary's six statistics 14.6 → 15.2 s (CPU
   34 → 27 s: the server's 4 request threads start the last two too late to
@@ -3154,7 +3166,9 @@ false` the open capture's slot is free, so `files` holds up to 101. The
   (`actions/cache/save` with `if: always()`): `actions/cache` saves only
   when the job succeeds, and a run with problems fails. tshark 4.6.9 on
   macOS timed out (120 s) on `cosem_coverage.pcap.gz`'s conversations,
-  expert, VoIP, triage and profile passes; not yet looked into.
+  expert, VoIP, triage and profile passes: its DLMS dissector loops on
+  packet 109 where no protocol tree is built (explained in 2026-12, see
+  _Shared tap passes_).
   The second weekly run lost both runners mid-run (no report, no cache
   saved; macOS left no log at all): tshark 4.2.2 dissecting one SPOOLSS
   response of `dcerpc_spoolss_coverage.pcap.gz` takes 4–5 GB per pass (its
@@ -3219,10 +3233,11 @@ false` the open capture's slot is free, so `files` holds up to 101. The
   child exits with 0 (`_exited_cleanly`). Cut PDML from a crash
   (`rtcp_coverage`) is the crash's ToolError, not a PdmlError (`_dissect`).
   `record_count` counts lines of packet numbers only (4.6 printed 14 more
-  words for `drdynvc_coverage`'s 139 packets). Not yet explained, 4.6 only:
-  `drdynvc_coverage`'s HTTP and TLS session tables empty where tshark finds
-  2 each, and `openflow_v6`/`rdt_coverage` passes not answering in 120 s
-  with no busy tshark. The rerun's Linux job (4.2.2) timed out on
+  words for `drdynvc_coverage`'s 139 packets). Not yet explained then, 4.6
+  only: `drdynvc_coverage`'s HTTP and TLS session tables empty where
+  tshark finds 2 each (the harness's own count, see below), and
+  `openflow_v6`/`rdt_coverage` passes not answering in 120 s (dissector
+  loops without a tree, see _Shared tap passes_). The rerun's Linux job (4.2.2) timed out on
   `drdynvc_coverage`'s triage with no busy tshark, where 4.2.2's two-pass
   run segfaults in 0.15 s locally (60 of 60 runs, as root or not): most
   likely the runner's crash handler holding the crashed tshark while it

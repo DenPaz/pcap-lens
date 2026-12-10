@@ -757,6 +757,16 @@ def _exited_cleanly(proc: subprocess.Popen[bytes], token: CancelToken) -> bool:
 
 # Minimal valid libpcap header (Ethernet link type); used to compile filters
 # without reading the user's capture.
+# A display filter every packet passes, for the ``-z`` passes (statistics,
+# Follow Stream, hosts): a filter makes tshark build the protocol tree, whose
+# item cap (1,000,000) stops a dissector caught in a loop with a "Dissector
+# bug" warning. Without a tree nothing stops it, and the pass runs until it
+# is killed: tshark 4.2 and 4.6's RDT on a PDU over 64 KiB, 4.6's DLMS and
+# OpenFlow v6 on Wireshark's coverage captures (the real-capture runs' "timed
+# out while tshark was busy"). It names no protocol, since a filter naming
+# one (``frame``) adds that protocol's row to the protocol hierarchy.
+TREE_FILTER = "_ws.malformed || !_ws.malformed"
+
 _EMPTY_PCAP = bytes.fromhex("d4c3b2a1020004000000000000000000ffff000001000000")
 
 

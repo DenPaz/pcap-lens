@@ -16,7 +16,7 @@ from pcap_backend.cancellation import CancelledError, CancelToken
 from pcap_backend.pcap_service import PcapService
 from pcap_backend.protocol import RequestContext
 from pcap_backend.service import statistics
-from pcap_backend.tshark import RunResult, find_tool
+from pcap_backend.tshark import TREE_FILTER, RunResult, find_tool
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -62,14 +62,13 @@ def test_output_without_every_sentinel_in_order_is_not_split(text: str) -> None:
     assert taps.split_reports(text, 2) is None
 
 
-def test_reports_share_a_pass_only_with_reports_dissected_alike() -> None:
-    tree = ["io,phs", "io,stat,0.1", "conv,tcp,ip", "expert,comment,tcp", "http,tree,dns"]
-    no_tree = ["conv,tcp", "endpoints,ipv6", "expert,comment", "http,tree", "credentials"]
-    assert all(taps.builds_tree(s) for s in tree)
-    assert not any(taps.builds_tree(s) for s in no_tree)
+def test_reports_share_a_pass_unless_one_names_the_frame_protocol() -> None:
     key = taps.batch_key
-    assert key([], "conv,tcp") == key([], "endpoints,ip") != key([], "io,phs")
-    assert key([], "io,phs") == key([], "conv,tcp,ip") != key([], "conv,tcp,!(frame.number == 2)")
+    # (Every pass builds the tree, so reports with and without a filter share.)
+    alike = ["conv,tcp", "endpoints,ipv6", "io,phs", "conv,tcp,ip", "http,tree", "credentials"]
+    assert len({key([], s) for s in alike}) == 1
+    assert key([], "io,phs") != key([], "conv,tcp,!(frame.number == 2)")
+    assert key([], "io,stat,0,frame") == key([], "expert,comment,frame")
     assert key(["-2"], "io,stat,0") != key([], "io,stat,0")
 
 
@@ -121,9 +120,9 @@ def test_reports_asked_for_together_share_one_pass() -> None:
     assert isinstance(alone, RunResult)
     assert alone.stdout == b"report of conv,tcp\n"
     assert runner.passes[-1] == ["conv,tcp"]
-    # Reports dissected differently get passes of their own.
-    _ask(batcher, runner, ["conv,tcp", "io,phs"])
-    assert sorted(map(tuple, runner.passes[-2:])) == [("conv,tcp",), ("io,phs",)]
+    # A report naming the frame protocol gets a pass of its own.
+    _ask(batcher, runner, ["io,phs", "conv,tcp,frame"])
+    assert sorted(map(tuple, runner.passes[-2:])) == [("conv,tcp,frame",), ("io,phs",)]
 
 
 def test_a_full_batch_starts_at_once() -> None:
@@ -187,7 +186,8 @@ CAPTURES = ["mixed.pcapng", "network.pcap", "services.pcap", "voip-calls.pcap", 
 
 
 def _tshark(capture: str, z_args: Sequence[str]) -> str:
-    argv = [str(find_tool("tshark")), "-r", str(FIXTURES / capture), "-q", "-n", *z_args]
+    argv = [str(find_tool("tshark")), "-r", str(FIXTURES / capture), "-q", "-n"]
+    argv += ["-Y", TREE_FILTER, *z_args]  # (as statistics._tap)
     return subprocess.run(argv, capture_output=True, check=False).stdout.decode()
 
 
@@ -206,20 +206,23 @@ def test_each_report_of_a_shared_pass_is_the_one_it_prints_alone(capture: str) -
 
 
 @pytest.mark.tshark
-def test_the_taps_said_to_build_no_tree_build_none() -> None:
+def test_every_report_is_dissected_with_the_tree() -> None:
     """network.pcap's SCTP throws "Malformed Packet" only when tshark builds
-    the protocol tree: an expert report beside a tap shows whether it did."""
+    the protocol tree: an expert report beside a tap shows whether it did.
+    With TREE_FILTER every tap's pass does, so reports of any kind are
+    dissected alike, alone or together."""
 
-    def malformed(*specs: str) -> bool:
-        args = ["-z", "expert,error"]
-        for spec in specs:
-            args += ["-z", spec]
-        return "Malformed Packet" in _tshark("network.pcap", args)
+    def malformed(spec: str, tree: bool = True) -> bool:
+        argv = [str(find_tool("tshark")), "-r", str(FIXTURES / "network.pcap"), "-q", "-n"]
+        argv += ["-Y", TREE_FILTER] if tree else []
+        argv += ["-z", "expert,error", "-z", spec]
+        out = subprocess.run(argv, capture_output=True, check=False).stdout.decode()
+        return "Malformed Packet" in out
 
-    if not malformed("io,phs"):
+    if malformed("conv,tcp", tree=False) or not malformed("io,phs", tree=False):
         pytest.skip("this tshark dissects network.pcap's SCTP alike with and without a tree")
     for spec in [*GROUPS[0], *GROUPS[1], *GROUPS[4], "conv,tcp,ip", "endpoints,ip,!tcp"]:
-        assert malformed(spec) == taps.builds_tree(spec), spec
+        assert malformed(spec), spec
 
 
 @pytest.mark.tshark
@@ -262,7 +265,35 @@ def test_statistics_asked_for_together_are_the_ones_asked_for_alone(
     alone = tables(together=False)
     count = len(passes)
     assert tables(together=True) == alone
-    # Three passes: the hierarchy and the I/O graph build the tree; the expert
-    # report too, filtered on "frame" (statistics._expert_spec), so apart from
-    # the hierarchy; the conversations and endpoints share the third.
-    assert len(passes) - count == 3
+    # Two passes: the hierarchy, conversations, endpoints and I/O graph share
+    # one; the expert report, filtered on "frame" (statistics._expert_spec),
+    # would give the hierarchy a "frame" row, so it has the other.
+    assert len(passes) - count == 2
+
+
+@pytest.mark.tshark
+def test_a_dissector_caught_in_a_loop_doesnt_hang_the_statistics() -> None:
+    """dissector-loop.pcap.gz holds an RDT PDU over 64 KiB, which sends
+    tshark's RDT dissector (4.2 and 4.6) into a loop that only the protocol
+    tree's item cap stops: conversations, endpoints, hosts and VoIP's RTP
+    streams ran until killed (the real-capture runs' "timed out while tshark
+    was busy" on Wireshark's rdt, cosem and openflow coverage captures)."""
+    svc = PcapService()
+    token = CancelToken()
+    timer = threading.Timer(60, token.cancel)  # (each pass takes well under a second)
+    timer.start()
+    try:
+        ctx = RequestContext(token=token)
+        svc.open({"path": str(FIXTURES / "dissector-loop.pcap.gz")}, ctx)
+        for ask in [
+            {"kind": "conversations", "type": "ip"},
+            {"kind": "endpoints", "type": "ip"},
+            {"kind": "conversations", "type": "udp"},
+            {"kind": "hosts"},
+        ]:
+            assert "rows" in svc.stats(ask, ctx), ask
+        assert svc.voip_calls({}, ctx)["calls"] == []
+    finally:
+        timer.cancel()
+        svc.shutdown()
+    assert not token.cancelled

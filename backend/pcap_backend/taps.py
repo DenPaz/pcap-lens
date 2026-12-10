@@ -19,15 +19,15 @@ gained a "frame" row. A pass whose output doesn't hold every sentinel in
 order (tshark stopped early) is not split: its callers run their reports
 alone, as before, so a failing report gets its own error.
 
-Only reports that build the protocol tree, or that don't, share a pass
-(``builds_tree``): tshark dissects some packets differently with a tree
-(network.pcap's SCTP throws "Malformed Packet" only then), so a report
-without one, batched with the protocol hierarchy, could count other packets
-than it does alone, and its result would depend on which reports happened to
-be asked for at the same time. Likewise a filter naming the frame protocol
-(the I/O graph's ``frame`` scope, the ignored packets' ``frame.number``)
-gives the protocol hierarchy of the same pass a "frame" row, so reports
-mentioning it share a pass only with each other (``batch_key``).
+A report's result must not depend on which others were asked for at the
+same time. Every pass builds the protocol tree (``tshark.TREE_FILTER``, which
+stops a dissector caught in a loop), and tshark dissects some packets
+differently with a tree (network.pcap's SCTP throws "Malformed Packet" only
+then), so reports used to be kept apart by whether they built one; now all
+do, alone or together. A filter naming the frame protocol (the I/O graph's
+``frame`` scope, the ignored packets' ``frame.number``) gives the protocol
+hierarchy of the same pass a "frame" row, so reports mentioning it share a
+pass only with each other (``batch_key``).
 """
 
 from __future__ import annotations
@@ -79,21 +79,10 @@ def split_reports(text: str, count: int) -> list[str] | None:
     return reports if kinds == expected else reports[::-1]
 
 
-def builds_tree(spec: str) -> bool:
-    """Whether tap ``spec`` makes tshark build the protocol tree when it runs
-    alone: the protocol hierarchy and the I/O graph do, and so does any tap
-    given a display filter (its fields need one); the conversation, endpoint,
-    expert, stats_tree and other taps the service runs don't. Taps take the
-    filter after their kind (``conv,tcp,<filter>``, ``expert,comment,<filter>``),
-    so a third argument means a filter; test_taps.py checks each kind."""
-    return spec.startswith(("io,phs", "io,stat")) or spec.count(",") >= 2
-
-
 def batch_key(options: Sequence[str], spec: str) -> tuple[str, ...]:
     """Reports with the same key can share a pass: the same tshark options,
-    both building the protocol tree or neither, both naming the frame
-    protocol or neither."""
-    return (*options, "tree" if builds_tree(spec) else "", "frame" if "frame" in spec else "")
+    both naming the frame protocol or neither."""
+    return (*options, "frame" if "frame" in spec else "")
 
 
 # Runs tshark with these -z arguments (and the batch's own options).
