@@ -480,6 +480,18 @@ def column_of_row_starts(world: World, title: str, row: int, prefix: str) -> Non
     assert _cell(world, row, title).startswith(prefix)
 
 
+@then(
+    parsers.re(
+        r'the "(?P<title>[^"]+)" column of row (?P<row>\d+) starts with one of (?P<prefixes>.+)$'
+    )
+)
+def column_of_row_starts_with_one(world: World, title: str, row: str, prefixes: str) -> None:
+    """``"a" or "b"``: what tshark versions differ on (a port's service name)."""
+    options = re.findall(r'"([^"]+)"', prefixes)
+    assert len(options) > 1
+    assert _cell(world, int(row), title).startswith(tuple(options))
+
+
 @then(parsers.parse('the "{title}" column of rows {first:d} to {last:d} is {values}'))
 def column_of_rows(world: World, title: str, first: int, last: int, values: str) -> None:
     assert [_cell(world, r, title) for r in range(first, last + 1)] == items(values)
@@ -1886,6 +1898,14 @@ def _rtp_stream(world: World, source: str) -> dict[str, Any]:
 def list_voip_calls(world: World) -> None:
     world.voip = None
     _voip(world)
+
+
+@when(parsers.re(r"I list the (?P<protocol>H\.323|IAX2|MGCP) calls$"))
+def list_protocol_calls(world: World, protocol: str) -> None:
+    """Only that protocol's calls, numbered from 1 (the streams stay as listed)."""
+    world.voip = None
+    result = _voip(world)
+    world.voip = {**result, "calls": [c for c in result["calls"] if c["protocol"] == protocol]}
 
 
 @then(parsers.re(r"there are (?P<calls>\d+) SIP calls and (?P<streams>\d+) RTP streams$"))

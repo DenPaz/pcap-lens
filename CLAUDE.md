@@ -154,7 +154,13 @@ annotations` (ruff's isort `required-imports` adds it; 3.12/3.13 evaluate
   Mass-reformat commits go in `.git-blame-ignore-revs`. Prettier needed two
   passes on `main.js` once; run it again if `format:check` still complains.
 - **CI** (`.github/workflows/ci.yml`) runs everything on Linux (apt tshark),
-  macOS (`brew install --formula wireshark`) and Windows (`choco install
+  macOS (`brew install --formula wireshark`; Wireshark 5.0 leaves
+  `ENABLE_SEPARATE_PROJECT_NAME` off on Apple, meant for app bundles, so
+  Homebrew's build puts `wka`, the RADIUS dictionaries and the other data
+  files in `share/` while tshark reads `share/wireshark/`, and
+  ff:ff:ff:ff:ff:ff wasn't "Broadcast": the job links them there, as does
+  `realworld.yml`; 5.0 also names TCP port 80 "www-http", IANA's name, which
+  the name-resolution scenario accepts) and Windows (`choco install
 wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   30 s and 60 s apart, until `tshark.exe` exists, since the Chocolatey feed
   fails now and then, once even with exit code 0 and nothing installed): lint, backend and
@@ -1334,7 +1340,12 @@ activity, rows}`, which the webview merges row for row into the table of
   ("[WSUtil WARNING] … Extended value string 'mcc_mnc_codes' forced to
   fall back to linear search", tshark 4.6.8 on a 5G capture; `[Epan
 WARNING]` before 4.6) and their indented continuation are logged once
-  each and dropped, so they no longer show up as capture warnings.
+  each and dropped, so they no longer show up as capture warnings. So are
+  informational lines (`MESSAGE`, `INFO`, `DEBUG`, `NOISY`): tshark 5.0
+  prints "[(none) MESSAGE] -- JSON Dictionary: No config.txt or
+  jsonmain.xml in …/json (using generic mode)" on every run, which became
+  a warning of every open, filter errors' text and a "refused field" in
+  the VoIP pass (Homebrew moved macOS CI to 5.0.0 on 2026-12-10).
 - **Never `str.splitlines()` on packet-derived text**: it also splits on
   `\x1c`–`\x1e`, `\x85`, `\u2028`… Stats parsers use `_lines()` (split on `\n`).
 - **Panel placement** (`pcapViewer.panelPlacement`: beside, below;
@@ -1522,6 +1533,10 @@ pdml` (and `-x`) reads the whole file as one record whose tree is "PCAP
   their start (a truncated copy in the work dir; `truncated` and a note),
   compressed ones that big are refused (a cut gzip isn't readable).
   Cached on the `_Open`. The file view opens only its first node.
+  tshark 5.0 labels pcapng blocks "Block 1", "Block 0"… (the number after
+  the type) unless `file-pcapng.additional_block_info` is on, which adds
+  offsets and lengths too, so `_label_pcapng_blocks` puts 4.x's "Block 3:
+  Enhanced Packet Block 1" back from each block's "Block Type" field.
 - **Export PDUs** (`export_pdu_taps`, `export_pdus {tap, filter, dest}`,
   `commands/exportPdus.ts`): `tshark -U <tap>` (the taps: tshark lists
   them on stderr for an unknown name, `-U ""`, but only with `-r` and `-w`
@@ -2485,6 +2500,17 @@ iax2.type == 2)`, and `_rtp_pass` feeds `iax2_as_rtp` lines (counted
   The fixture keeps one DataType per packet; real captures lose those
   messages' later fields on 4.2.2. H.323 client ports avoid 40000+ (tshark's
   SAP dissector claims them before port 1720's H.225).
+  **tshark 5.0's Q.931 bug**: `is_tpkt()` became a bool but
+  `dissect_q931_tpkt_heur` still rejects a packet when it says "TPKT", and
+  that heuristic is the only way to TCP port 1720 (Decode As offers no
+  Q.931 or H.225 for `tcp.port`), so 5.0.x lists no H.323 call (Wireshark
+  5.0 itself neither); master fixed it on 2026-11-05 ("Q.931, T.38: Fix the
+  inverted is_tpkt() checks"), not 5.0.0 or 5.0.1rc0. Tests that need
+  H.323 carry the `h323` marker (`@h323` in Gherkin), which
+  `test/backend/conftest.py` skips when `tshark_reads_h225()` (one `-Y
+h225` pass over voip-other.pcap) finds none; the others take
+  `h323_decoded` or find calls by protocol (`I list the IAX2 calls`), so
+  IAX2 and MGCP stay checked on 5.0.
 - **Capture editing** (`editing.py`, `edit_capture {operation, …, dest | dir}`;
   `commands/editCapture.ts`): one editcap run over the whole file (not the
   view; comment edits not included) into `dest` via `atomic_output`, `-F

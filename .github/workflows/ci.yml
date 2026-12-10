@@ -192,7 +192,21 @@ jobs:
       # tshark, capinfos, editcap and mergecap, so the tshark tests run here too.
       - name: Install Wireshark (macOS)
         if: runner.os == 'macOS'
-        run: brew install --formula wireshark
+        # Wireshark 5.0 leaves ENABLE_SEPARATE_PROJECT_NAME off on macOS (made
+        # for app bundles), so Homebrew's build, which isn't one, installs its
+        # data files (wka, the RADIUS dictionaries…) in share/ while tshark
+        # reads share/wireshark/: ff:ff:ff:ff:ff:ff was no longer "Broadcast".
+        # Link what tshark misses where it looks.
+        run: |
+          brew install --formula wireshark
+          share="$(brew --prefix)/share"
+          mkdir -p "$share/wireshark"
+          for f in wka cfilters coloring_rules.jsonc dfilters dmacros ipmap.html smi_modules \
+            diameter dtds json protobuf qualcomm radius tpncp trdp wimaxasncp profiles; do
+            if [ -e "$share/$f" ] && [ ! -e "$share/wireshark/$f" ]; then
+              ln -s "$share/$f" "$share/wireshark/$f" && echo "Linked share/$f into share/wireshark"
+            fi
+          done
       - name: Install Wireshark (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

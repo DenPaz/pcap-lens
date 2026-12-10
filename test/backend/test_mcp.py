@@ -390,17 +390,22 @@ def test_voip_calls(client_for: Any) -> None:
         assert not failed and detail["call"]["protocol"] in ("IAX2", "MGCP")
         return [m["message"] for m in detail["call"]["messages"]]
 
-    iax2, mgcp = messages(c, 3), messages(c, 5)
+    # (By protocol: tshark 5.0 lists no H.323 call, which start first.)
+    other, _ = c.call("voip_calls", capture="voip-other.pcap")
+    ids = [(x["protocol"], x["id"]) for x in other["calls"]]
+    first_of = {p: next(i for q, i in ids if q == p) for p in ("IAX2", "MGCP")}
+    iax2, mgcp = messages(c, first_of["IAX2"]), messages(c, first_of["MGCP"])
     assert "DTMF (digit hidden)" in iax2 and not any("DTMF 7" in m for m in iax2)
     assert "NTFY 4 DTMF digits hidden" in mgcp and not any("D/" in m for m in mgcp)
     assert "NTFY L/hd" in mgcp  # (other events stay)
-    assert "DTMF 7" in messages(shared, 3) and "NTFY D/2,D/0,D/0,D/2" in messages(shared, 5)
+    assert "DTMF 7" in messages(shared, first_of["IAX2"])
+    assert "NTFY D/2,D/0,D/0,D/2" in messages(shared, first_of["MGCP"])
     # The number MGCP's caller dialled is DTMF digits too (Codex review of
     # the 0.35.0 release PR), and so is the destination of a call whose
     # callee endpoint wasn't seen.
-    dialled, _ = c.call("voip_calls", capture="voip-other.pcap", call=5)
+    dialled, _ = c.call("voip_calls", capture="voip-other.pcap", call=first_of["MGCP"])
     assert "dialed" not in dialled["call"] and dialled["call"]["to"] == "aaln/1@gw2.example.net"
-    shown, _ = shared.call("voip_calls", capture="voip-other.pcap", call=5)
+    shown, _ = shared.call("voip_calls", capture="voip-other.pcap", call=first_of["MGCP"])
     assert shown["call"]["dialed"] == "2002"
     toolbox = mcp.Toolbox(mcp.Captures(mcp.McpConfig(roots=[FIXTURES])))
     unseen = {"id": 7, "protocol": "MGCP", "from": "aaln/1@gw1", "to": "4321", "dialed": "4321"}
@@ -659,6 +664,7 @@ def test_every_tool_output_matches_its_schema(client_for: Any, stand_ins: bool) 
     # and the variants whose results differ in shape.)
     c = client_for(allow_packet_data=True, allow_packet_bytes=True, stand_ins=stand_ins)
     c.request("initialize", {"protocolVersion": "2025-06-18"})
+    iax2 = next(s["stream"] for s in _all_streams(c, "voip-other.pcap") if "iax2" in s)
     calls: list[tuple[str, dict[str, Any]]] = [
         ("list_captures", {"limit": 3}),
         ("plugins", {}),
@@ -683,7 +689,7 @@ def test_every_tool_output_matches_its_schema(client_for: Any, stand_ins: bool) 
         ("tcp_stream", {"capture": "http.pcap", "stream": 0}),
         ("tcp_stream", {"capture": "office-after.pcap", "packet": 1}),
         ("rtp_stream", {"capture": "voip.pcap", "stream": 0}),
-        ("rtp_stream", {"capture": "voip-other.pcap", "stream": 5, "limit": 0}),
+        ("rtp_stream", {"capture": "voip-other.pcap", "stream": iax2, "limit": 0}),
         (
             "sequence_check",
             {"capture": "sequences.pcap", "sequence": "gtp.seq_number", "streams_by": ["ip.src"]},
