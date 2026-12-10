@@ -1,6 +1,13 @@
 import * as assert from "node:assert/strict";
 import * as path from "node:path";
-import { byFileName, captureCandidates, insideAny, toolsMayRead } from "../../../src/aiCapturePath";
+import {
+  byFileName,
+  captureCandidates,
+  insideAny,
+  parsePickedName,
+  pickedName,
+  toolsMayRead,
+} from "../../../src/aiCapturePath";
 
 const root = path.resolve("/work");
 const at = (...parts: string[]) => path.join(root, ...parts);
@@ -43,5 +50,18 @@ suite("AI tools: the capture a capture argument names", () => {
     assert.ok(!toolsMayRead(path.resolve("/etc/passwd"), places));
     assert.ok(insideAny(at("proj"), [at("proj")]));
     assert.ok(!insideAny(at("proj", "..", "x"), [at("proj")]));
+  });
+
+  test("a picked capture's name: its number and file name, never its folder", () => {
+    const name = pickedName(2, path.join(path.sep, "home", "me", "Downloads", "base line.pcap"));
+    assert.equal(name, "picked:2/base line.pcap");
+    assert.deepEqual(parsePickedName(name), { index: 2, name: "base line.pcap" });
+    assert.deepEqual(parsePickedName(" `picked:2/base line.pcap` "), {
+      index: 2,
+      name: "base line.pcap",
+    });
+    for (const other of ["base line.pcap", "picked:x/a.pcap", "picked:1/a/b.pcap", "picked:1/"]) {
+      assert.equal(parsePickedName(other), undefined, other);
+    }
   });
 });

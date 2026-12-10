@@ -56,3 +56,21 @@ export function toolsMayRead(
     insideAny(file, places.folders)
   );
 }
+
+/**
+ * The name a capture the user picked for the tools goes by in a chat request
+ * (the baseline of _Compare Captures with AI…_ outside the workspace):
+ * `picked:N/<file name>`. Its file name alone could also name a file beside
+ * the open capture or in a workspace folder, which the tools look in first
+ * (Codex review of the 0.40.2 PR), and its whole path would put the home
+ * folder in the request.
+ */
+export function pickedName(index: number, file: string): string {
+  return `picked:${index}/${path.basename(file)}`;
+}
+
+/** The index and file name a `pickedName` holds, or undefined for any other text. */
+export function parsePickedName(text: string): { index: number; name: string } | undefined {
+  const m = /^picked:(\d{1,6})\/([^/\\]+)$/.exec(text.trim().replace(/^["'`]|["'`]$/g, ""));
+  return m ? { index: Number(m[1]), name: m[2] } : undefined;
+}

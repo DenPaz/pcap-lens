@@ -2704,7 +2704,12 @@ stream, sessionId}`. The query stays short: expert rows (sanitized by
   `letToolsRead` (toolCaptures.ts) adds it to the readable places (with the
   open captures, until VS Code restarts); it went to `@pcap` when outside
   the workspace (the smoke test compares with a copy in the temp folder and
-  runs `pcap_compare` on it). `@pcap` answers once per window with
+  runs `pcap_compare` on it). The request names it `picked:N/<file name>`
+  (`pickedName`, the number `letToolsRead` gives it), which
+  `resolveToolCapture` takes to that very file before anything else: its
+  file name alone also named a file of that name beside the open capture,
+  which the tools look in first, and that one was compared instead (Codex
+  review of the 0.40.2 PR; the smoke test puts such a decoy there). `@pcap` answers once per window with
   `PCAP_RETIREMENT_NOTE` where the tools API exists. Under tests
   (`ExtensionMode.Test` only: a query can hold the user's question, and the
   extension's API is open to every extension; Codex review of the 0.37.0

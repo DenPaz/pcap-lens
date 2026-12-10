@@ -991,7 +991,7 @@ suite("PCAP Lens smoke test", () => {
           other: path.join(FIXTURES, "office-before.pcap"),
           baseline: "other",
         }),
-        /`office-before\.pcap` is the baseline.*#pcapCompare/,
+        /`picked:\d+\/office-before\.pcap` is the baseline.*#pcapCompare/,
       );
       // A baseline outside the workspace (picked by the user): the agent too, never
       // @pcap, which VS Code stops running; its compare tool may read that file.
@@ -1000,10 +1000,15 @@ suite("PCAP Lens smoke test", () => {
         "outside-baseline.pcap",
       );
       fs.copyFileSync(path.join(FIXTURES, "office-before.pcap"), outside);
-      assert.match(
-        await asked("pcapViewer.compareCaptures", { other: outside, baseline: "other" }),
-        /`outside-baseline\.pcap` is the baseline.*#pcapCompare/,
-      );
+      const query = await asked("pcapViewer.compareCaptures", {
+        other: outside,
+        baseline: "other",
+      });
+      // (named by its picked name: its file name could name another file)
+      const name = /`(picked:\d+\/outside-baseline\.pcap)` is the baseline.*#pcapCompare/.exec(
+        query,
+      )?.[1];
+      assert.ok(name, query);
       const lm = vscode.lm as unknown as {
         invokeTool?: (
           name: string,
@@ -1011,10 +1016,19 @@ suite("PCAP Lens smoke test", () => {
         ) => Thenable<{ content: { value?: string }[] }>;
       };
       if (typeof lm.invokeTool === "function") {
-        const result = await lm.invokeTool("pcap_compare", {
-          input: { other: "outside-baseline.pcap" },
-          toolInvocationToken: undefined,
-        });
+        // A file of the same name beside the open capture, where the tools
+        // look first: the picked one is compared (Codex review of 0.40.2).
+        const decoy = path.join(FIXTURES, "outside-baseline.pcap");
+        fs.copyFileSync(path.join(FIXTURES, "http.pcap"), decoy);
+        let result: { content: { value?: string }[] };
+        try {
+          result = await lm.invokeTool("pcap_compare", {
+            input: { other: name },
+            toolInvocationToken: undefined,
+          });
+        } finally {
+          fs.rmSync(decoy, { force: true });
+        }
         assert.match(
           result.content.map((p) => p.value ?? "").join(""),
           /^Before \(baseline\): outside-baseline\.pcap, 96 packets\. After: office-after\.pcap, 103 packets\./m,

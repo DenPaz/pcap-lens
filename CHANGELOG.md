@@ -9,13 +9,16 @@ commit) that made it. The format follows
 
 ### Fixed
 
-- Conversations, Endpoints, VoIP Calls, Follow Stream, triage and the other
-  statistics no longer run until stopped on a capture that sends one of
-  tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in some of
-  Wireshark's test captures): tshark now stops such a dissector, as it does
-  when it shows the packet. [f6a3cee]
+- _Compare Captures with AI…_ compares with the baseline you picked, not a
+  file of the same name beside the open capture or in the workspace.
+- Conversations, Endpoints, VoIP Calls, Follow Stream, Export Objects, triage
+  and the other statistics no longer run until stopped on a capture that
+  sends one of tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in
+  some of Wireshark's test captures): tshark now stops such a dissector, as
+  it does when it shows the packet. [f6a3cee] [edc1dec]
 
 [f6a3cee]: https://github.com/DenPaz/pcap-lens/commit/f6a3cee
+[edc1dec]: https://github.com/DenPaz/pcap-lens/commit/edc1dec
 
 ## 0.40.2 — 2026-12-10
 
