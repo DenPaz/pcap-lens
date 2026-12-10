@@ -7,32 +7,34 @@ commit) that made it. The format follows
 
 ## Unreleased
 
-### Fixed
+## 0.40.3 — 2026-12-10
 
-- _Compare Captures with AI…_ compares with the baseline you picked, not a
-  file of the same name beside the open capture or in the workspace. [6c02c0f]
-- Conversations, Endpoints, VoIP Calls, Follow Stream, Export Objects, triage
-  and the other statistics no longer run until stopped on a capture that
-  sends one of tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in
-  some of Wireshark's test captures): tshark now stops such a dissector, as
-  it does when it shows the packet. [f6a3cee] [edc1dec]
-
-[f6a3cee]: https://github.com/DenPaz/pcap-lens/commit/f6a3cee
-[edc1dec]: https://github.com/DenPaz/pcap-lens/commit/edc1dec
-[6c02c0f]: https://github.com/DenPaz/pcap-lens/commit/6c02c0f
-
-## 0.40.2 — 2026-12-10
+0.40.2 was never published: a review of its release found that _Compare
+Captures with AI…_ could compare with the wrong file, and 0.40.3 holds it
+with the fix.
 
 ### Changed
 
 - The viewer's AI commands no longer fall back to `@pcap`, which VS Code stops
   running when it removes Copilot's Local harness (2027-02): they ask the
   PCAP Lens agent, else answer in a Markdown editor. _Compare Captures with
-  AI…_ asks the agent for a baseline outside the workspace too. `@pcap` and
+  AI…_ asks the agent for a baseline outside the workspace too, and names it
+  so the agent compares with the file you picked. `@pcap` and
   `pcapViewer.ai.askIn: pcap` are deprecated, and `@pcap` says so once a
-  window. [b5dd9c3]
+  window. [b5dd9c3] [6c02c0f]
+
+### Fixed
+
+- Conversations, Endpoints, VoIP Calls, Follow Stream, Export Objects, triage
+  and the other statistics no longer run until stopped on a capture that
+  sends one of tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in
+  some of Wireshark's test captures): tshark now stops such a dissector, as
+  it does when it shows the packet. [f6a3cee] [edc1dec]
 
 [b5dd9c3]: https://github.com/DenPaz/pcap-lens/commit/b5dd9c3
+[6c02c0f]: https://github.com/DenPaz/pcap-lens/commit/6c02c0f
+[f6a3cee]: https://github.com/DenPaz/pcap-lens/commit/f6a3cee
+[edc1dec]: https://github.com/DenPaz/pcap-lens/commit/edc1dec
 
 ## 0.40.1 — 2026-12-04
 
