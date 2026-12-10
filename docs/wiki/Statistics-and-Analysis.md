@@ -131,6 +131,9 @@ state, release reasons (Q.850), who hung up, ringing and setup times, the
 voice quality of their streams (MOS from the E-model), DTMF and the problems
 found: one-way audio, no RTP, codec mismatch, SSRC change, silences.
 **Stop** stops reading the calls of a big capture; what is shown stays.
+tshark 5.0.x finds no H.323 calls (its Q.931 dissector rejects every TPKT
+packet; Wireshark has fixed it for a later release), so use another version
+for them.
 
 - The **call flow** shows the signalling and the media streams; rows go to
   their packets.

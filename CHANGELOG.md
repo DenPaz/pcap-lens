@@ -30,11 +30,18 @@ with the fix.
   sends one of tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in
   some of Wireshark's test captures): tshark now stops such a dissector, as
   it does when it shows the packet. [f6a3cee] [edc1dec]
+- With tshark 5.0, a note tshark prints on every run ("JSON Dictionary: No
+  config.txt…") no longer shows as a warning of every capture or in filter
+  errors, and _Show File Format_ names each pcapng block's type again. tshark
+  5.0.x lists no H.323 calls: its Q.931 dissector rejects every TPKT packet, a
+  bug Wireshark has fixed for a later release. [906469b] [c7ba02f]
 
 [b5dd9c3]: https://github.com/DenPaz/pcap-lens/commit/b5dd9c3
 [6c02c0f]: https://github.com/DenPaz/pcap-lens/commit/6c02c0f
 [f6a3cee]: https://github.com/DenPaz/pcap-lens/commit/f6a3cee
 [edc1dec]: https://github.com/DenPaz/pcap-lens/commit/edc1dec
+[906469b]: https://github.com/DenPaz/pcap-lens/commit/906469b
+[c7ba02f]: https://github.com/DenPaz/pcap-lens/commit/c7ba02f
 
 ## 0.40.1 — 2026-12-04
 
