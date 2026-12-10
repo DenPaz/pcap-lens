@@ -11,7 +11,8 @@ Feature: Name resolution
     When I open the capture "mixed.pcapng"
     Then the "Source" column of row 11 is "example.com"
     And the address behind the "Source" column of row 11 is "93.184.216.34"
-    And the "Info" column of row 11 starts with "http(80) → 50000"
+    # (tshark 5.0 names TCP port 80 "www-http", as IANA's registry does.)
+    And the "Info" column of row 11 starts with one of "http(80) → 50000" or "www-http(80) → 50000"
     And the "Destination" column of row 1 is "Broadcast"
     And the address behind the "Destination" column of row 1 is "ff:ff:ff:ff:ff:ff"
     And no address is sent for row 26

@@ -7,18 +7,41 @@ commit) that made it. The format follows
 
 ## Unreleased
 
-## 0.40.2 — 2026-12-10
+## 0.40.3 — 2026-12-10
+
+0.40.2 was never published: a review of its release found that _Compare
+Captures with AI…_ could compare with the wrong file, and 0.40.3 holds it
+with the fix.
 
 ### Changed
 
 - The viewer's AI commands no longer fall back to `@pcap`, which VS Code stops
   running when it removes Copilot's Local harness (2027-02): they ask the
   PCAP Lens agent, else answer in a Markdown editor. _Compare Captures with
-  AI…_ asks the agent for a baseline outside the workspace too. `@pcap` and
+  AI…_ asks the agent for a baseline outside the workspace too, and names it
+  so the agent compares with the file you picked. `@pcap` and
   `pcapViewer.ai.askIn: pcap` are deprecated, and `@pcap` says so once a
-  window. [b5dd9c3]
+  window. [b5dd9c3] [6c02c0f]
+
+### Fixed
+
+- Conversations, Endpoints, VoIP Calls, Follow Stream, Export Objects, triage
+  and the other statistics no longer run until stopped on a capture that
+  sends one of tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in
+  some of Wireshark's test captures): tshark now stops such a dissector, as
+  it does when it shows the packet. [f6a3cee] [edc1dec]
+- With tshark 5.0, a note tshark prints on every run ("JSON Dictionary: No
+  config.txt…") no longer shows as a warning of every capture or in filter
+  errors, and _Show File Format_ names each pcapng block's type again. tshark
+  5.0.x lists no H.323 calls: its Q.931 dissector rejects every TPKT packet, a
+  bug Wireshark has fixed for a later release. [906469b] [c7ba02f]
 
 [b5dd9c3]: https://github.com/DenPaz/pcap-lens/commit/b5dd9c3
+[6c02c0f]: https://github.com/DenPaz/pcap-lens/commit/6c02c0f
+[f6a3cee]: https://github.com/DenPaz/pcap-lens/commit/f6a3cee
+[edc1dec]: https://github.com/DenPaz/pcap-lens/commit/edc1dec
+[906469b]: https://github.com/DenPaz/pcap-lens/commit/906469b
+[c7ba02f]: https://github.com/DenPaz/pcap-lens/commit/c7ba02f
 
 ## 0.40.1 — 2026-12-04
 

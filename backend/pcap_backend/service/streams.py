@@ -6,7 +6,7 @@ from typing import Any
 
 from pcap_backend import stats
 from pcap_backend.protocol import InvalidParamsError, RequestContext, param
-from pcap_backend.tshark import StreamResult, broke, run, stream_lines
+from pcap_backend.tshark import TREE_FILTER, StreamResult, broke, run, stream_lines
 
 from .helpers import _fields_args
 from .packets import PacketsMixin
@@ -159,7 +159,8 @@ class StreamsMixin(PacketsMixin):
             spec += f",{substream}"
 
         # -n: node addresses stay addresses, whatever the list's name resolution.
-        argv = f.tshark.argv("-q", "-n", "-z", spec, capture=str(f.path))
+        # TREE_FILTER: a dissector caught in a loop is stopped (tshark.py).
+        argv = f.tshark.argv("-q", "-n", "-Y", TREE_FILTER, "-z", spec, capture=str(f.path))
         result = StreamResult()
         lines: list[str] = []
         size = 0

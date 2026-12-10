@@ -8,6 +8,7 @@ import pytest
 from pcap_backend import comments
 from pcap_backend.pcap_service import PcapService
 from pcap_backend.protocol import FilterError, InvalidParamsError, RequestContext
+from pcap_backend.service.detail import _label_pcapng_blocks
 from pcap_backend.service.exporting import parse_pdu_taps
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -86,6 +87,28 @@ def test_file_format(
     # The record is the whole file: its bytes are the file's.
     assert bytes.fromhex(res["sources"][0]["hex"]) == (FIXTURES / fixture).read_bytes()
     assert service.file_format({}, ctx) is res  # (cached)
+
+
+def test_pcapng_blocks_are_labelled_with_their_type() -> None:
+    # tshark 5.0 labels them "Block 1", "Block 0"… (the number after the
+    # type: section, interface, packet) unless a preference adds offsets too.
+    def block(label: str, kind: str) -> dict[str, object]:
+        child = {"name": "pcapng.block.type", "label": f"Block Type: 0x00000001: ({kind})"}
+        return {"name": "pcapng.block", "label": label, "children": [child]}
+
+    tree = [{"name": "file-pcapng", "children": [
+        block("Block 1", "Section Header Block"),
+        block("Block 0", "Interface Description Block"),
+        block("Block 3: Enhanced Packet Block 1", "Enhanced Packet Block"),  # (tshark 4.x)
+        block("Block 2", "Enhanced Packet Block"),
+    ]}]  # fmt: skip
+    _label_pcapng_blocks(tree)
+    assert [b["label"] for b in tree[0]["children"]] == [
+        "Block 1: Section Header Block 1",
+        "Block 2: Interface Description Block 0",
+        "Block 3: Enhanced Packet Block 1",
+        "Block 4: Enhanced Packet Block 2",
+    ]
 
 
 @pytest.mark.tshark

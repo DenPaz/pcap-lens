@@ -11,6 +11,7 @@ from pcap_backend.cancellation import CancelToken
 from pcap_backend.protocol import FilterError, InvalidParamsError, RequestContext, param
 from pcap_backend.stats import IoSeries, Table
 from pcap_backend.tshark import (
+    TREE_FILTER,
     RunResult,
     StreamResult,
     ToolError,
@@ -414,7 +415,9 @@ class StatisticsMixin(DissectionMixin):
         if kind == "sctp":
             return stats.parse_sctp_stat(self._tap(f, "sctp,stat", ctx))
         # (Names from the capture's DNS answers: -N d, not the taps' -n.)
-        argv = f.tshark.argv("-q", "-N", "d", "-z", "hosts", capture=str(f.path))
+        argv = f.tshark.argv(
+            "-q", "-N", "d", "-Y", TREE_FILTER, "-z", "hosts", capture=str(f.path)
+        )  # fmt: skip
         return stats.parse_hosts(run(argv, ctx.token).stdout.decode("utf-8", "replace"))
 
     def _multicast(self, f: _Open, counted: str, ctx: RequestContext) -> Table:
@@ -663,8 +666,11 @@ class StatisticsMixin(DissectionMixin):
         exits 0 for a field without numbers)."""
 
         def runner(z_args: Sequence[str], token: CancelToken) -> RunResult:
-            # -n (after the name resolution options): report rows become address filters.
-            return run(f.tshark.argv(*extra, "-q", "-n", *z_args, capture=str(f.path)), token)
+            # -n (after the name resolution options): report rows become address
+            # filters. TREE_FILTER: a dissector caught in a loop is stopped.
+            args = [*extra, "-q", "-n", "-Y", TREE_FILTER, *z_args]
+            argv = f.tshark.argv(*args, capture=str(f.path))
+            return run(argv, token)
 
         shared = f.taps.report(extra, spec, ctx.token, runner)
         if isinstance(shared, str) and (required is None or required in shared):

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.util
 import os
 import pkgutil
 import shutil
 import ssl
+import subprocess
 import tempfile
 import threading
 import time
@@ -73,6 +75,38 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
         if "tshark" in item.keywords:
             item.add_marker(skip)
+
+
+@functools.cache
+def tshark_reads_h225() -> bool:
+    """Whether this tshark decodes voip-other.pcap's H.225.0 (TCP port 1720).
+
+    tshark 5.0's heuristic for Q.931 over TPKT, the only way to port 1720,
+    rejects every TPKT packet (is_tpkt() now returns a bool and the check
+    wasn't turned around), so it lists no H.323 call; Decode As offers no
+    way around it. Wireshark's master fixed it on 2026-11-05 ("Q.931, T.38:
+    Fix the inverted is_tpkt() checks"), not 5.0.0 or 5.0.1rc0.
+    """
+    if not HAVE_TSHARK:
+        return False
+    argv = [str(tshark.find_tool("tshark")), "-r", str(FIXTURES / "voip-other.pcap"), "-n"]
+    argv += ["-Y", "h225", "-T", "fields", "-e", "frame.number"]
+    result = subprocess.run(argv, capture_output=True, env=tshark.tool_env(), check=False)
+    return bool(result.stdout.strip())
+
+
+H323_SKIPPED = "this tshark doesn't decode H.225.0 over TPKT (tshark 5.0's inverted is_tpkt check)"
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    if "h323" in item.keywords and HAVE_TSHARK and not tshark_reads_h225():
+        pytest.skip(H323_SKIPPED)
+
+
+@pytest.fixture
+def h323_decoded() -> bool:
+    """Whether voip-other.pcap's three H.323 calls are listed (see tshark_reads_h225)."""
+    return tshark_reads_h225()
 
 
 @pytest.fixture

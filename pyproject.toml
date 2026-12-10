@@ -58,6 +58,7 @@ filterwarnings = [
 markers = [
     "tshark: requires tshark/capinfos to be installed",
     "lua: runs a Lua dissector (skipped as root: tshark disables Lua for root)",
+    "h323: needs tshark to decode H.225.0 over TPKT (tshark 5.0 doesn't)",
 ]
 bdd_features_base_dir = "test/backend/acceptance/features"
 

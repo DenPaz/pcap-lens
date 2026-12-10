@@ -12,7 +12,13 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { byFileName, captureCandidates, toolsMayRead } from "../aiCapturePath";
+import {
+  byFileName,
+  captureCandidates,
+  parsePickedName,
+  pickedName,
+  toolsMayRead,
+} from "../aiCapturePath";
 import { BackendClient, findPython } from "../backendClient";
 import { readSettings } from "../config";
 import {
@@ -47,6 +53,15 @@ export async function resolveToolCapture(
   /** A capture whose folder a relative path is tried in first (the one a comparison starts from). */
   near?: vscode.Uri,
 ): Promise<vscode.Uri | string> {
+  // A capture the user picked, by the name its request gave it (pickedName):
+  // that file, not one of the same name beside the open capture.
+  const named = parsePickedName(text);
+  if (named) {
+    const file = picked[named.index - 1];
+    return file && path.basename(file) === named.name && isFile(file)
+      ? vscode.Uri.file(file)
+      : `No picked capture ${text.trim()} in this window (VS Code was restarted?): compare again to pick it.`;
+  }
   const { folders, open, recent } = readablePlaces(provider, context);
   const active = provider.activeSession;
   const dirs = [
@@ -82,14 +97,21 @@ export async function resolveToolCapture(
  * Captures the user picked for the tools in this window (the other capture of
  * _Compare Captures with AI…_): readable like an open one until VS Code
  * restarts, so the agent compares with a file outside the workspace too.
+ * Numbered from 1 in the order picked (`pickedName`).
  */
-const picked = new Set<string>();
+const picked: string[] = [];
 
-/** Let the tools read `uri`, a capture the user picked for them (a file on disk). */
-export function letToolsRead(uri: vscode.Uri): void {
-  if (uri.scheme === "file") {
-    picked.add(uri.fsPath);
+/**
+ * Let the tools read `uri`, a capture the user picked for them (a file on
+ * disk), and give the name a chat request calls it by: `picked:N/<file
+ * name>`, which the tools resolve to this very file (resolveToolCapture).
+ */
+export function letToolsRead(uri: vscode.Uri): string {
+  let index = picked.indexOf(uri.fsPath);
+  if (index < 0) {
+    index = picked.push(uri.fsPath) - 1;
   }
+  return pickedName(index + 1, uri.fsPath);
 }
 
 /** The workspace folders, open, picked and recent captures: the places tools may read from. */

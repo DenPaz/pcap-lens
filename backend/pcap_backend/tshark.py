@@ -331,8 +331,14 @@ _NOISE = ("Running as user", "This could be dangerous")
 # linear search: …", tshark 4.6.8 with a 5G capture; "[Epan WARNING]" before
 # value_string.c moved to wsutil). Nothing about the capture or the settings,
 # and nothing the user can change, so they go to the log instead of a warning.
+# So do wslog's informational levels, MESSAGE, INFO, DEBUG and NOISY (tshark
+# 5.0 from Homebrew: "** (tshark:2228) 12:01:13.04 [(none) MESSAGE] -- JSON
+# Dictionary: No config.txt or jsonmain.xml in …/json (using generic mode)",
+# on every run); warnings stay ("Dissector bug", which the details quote).
 _INTERNAL_DIAGNOSTIC = re.compile(
-    r"^\*\* \(\S+:\d+\) .*\[\w+ [A-Z]+\].*\b(?:Extended value string|_val_to_str_ext_init)"
+    r"^\*\* \(\S+:\d+\) [^[]*\[[^\]]* (?:"
+    r"(?:MESSAGE|INFO|DEBUG|NOISY)\]"
+    r"|[A-Z]+\].*\b(?:Extended value string|_val_to_str_ext_init))"
 )
 _logged_diagnostics: set[str] = set()
 
@@ -757,6 +763,17 @@ def _exited_cleanly(proc: subprocess.Popen[bytes], token: CancelToken) -> bool:
 
 # Minimal valid libpcap header (Ethernet link type); used to compile filters
 # without reading the user's capture.
+# A display filter every packet passes, for the ``-z`` passes (statistics,
+# Follow Stream, hosts) and, as ``-R``, the first pass of Export Objects'
+# two-pass run: a filter makes tshark build the protocol tree, whose
+# item cap (1,000,000) stops a dissector caught in a loop with a "Dissector
+# bug" warning. Without a tree nothing stops it, and the pass runs until it
+# is killed: tshark 4.2 and 4.6's RDT on a PDU over 64 KiB, 4.6's DLMS and
+# OpenFlow v6 on Wireshark's coverage captures (the real-capture runs' "timed
+# out while tshark was busy"). It names no protocol, since a filter naming
+# one (``frame``) adds that protocol's row to the protocol hierarchy.
+TREE_FILTER = "_ws.malformed || !_ws.malformed"
+
 _EMPTY_PCAP = bytes.fromhex("d4c3b2a1020004000000000000000000ffff000001000000")
 
 

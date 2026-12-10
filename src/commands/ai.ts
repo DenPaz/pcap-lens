@@ -883,11 +883,12 @@ export async function compareCaptures(
     if (!(await statisticsConsent())) {
       return;
     }
-    letToolsRead(other.uri);
     const ask: AgentAsk = {
       kind: "compare",
       capture: captureLabel(session.uri),
-      other: captureLabel(other.uri),
+      // (by its picked name: its file name alone could name another file
+      // beside the open capture, which the tools look in first)
+      other: letToolsRead(other.uri),
       baseline: other.is === "before" ? "other" : "open",
     };
     if (await openAgentWith(ask, log)) {

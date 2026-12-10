@@ -154,7 +154,13 @@ annotations` (ruff's isort `required-imports` adds it; 3.12/3.13 evaluate
   Mass-reformat commits go in `.git-blame-ignore-revs`. Prettier needed two
   passes on `main.js` once; run it again if `format:check` still complains.
 - **CI** (`.github/workflows/ci.yml`) runs everything on Linux (apt tshark),
-  macOS (`brew install --formula wireshark`) and Windows (`choco install
+  macOS (`brew install --formula wireshark`; Wireshark 5.0 leaves
+  `ENABLE_SEPARATE_PROJECT_NAME` off on Apple, meant for app bundles, so
+  Homebrew's build puts `wka`, the RADIUS dictionaries and the other data
+  files in `share/` while tshark reads `share/wireshark/`, and
+  ff:ff:ff:ff:ff:ff wasn't "Broadcast": the job links them there, as does
+  `realworld.yml`; 5.0 also names TCP port 80 "www-http", IANA's name, which
+  the name-resolution scenario accepts) and Windows (`choco install
 wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   30 s and 60 s apart, until `tshark.exe` exists, since the Chocolatey feed
   fails now and then, once even with exit code 0 and nothing installed): lint, backend and
@@ -1060,14 +1066,31 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   then runs its own, so a failing report gets its own error. A report alone
   gets its pass's `RunResult`, checked as before. The key keeps reports
   dissected alike together, since a report's result must not depend on
-  which others were asked for at the same time: same tshark options, both
-  building the protocol tree or neither (`builds_tree`: phs, io,stat and
-  any filtered tap do; network.pcap's SCTP is "Malformed" only with a tree,
-  which changed `sctp,stat` and the expert report beside phs), and both
-  naming `frame` or neither (a filter naming it gives phs a "frame" row).
-  Sentinels with a filter did the same, hence conversation taps. Each
+  which others were asked for at the same time: same tshark options, and
+  both naming `frame` or neither (a filter naming it gives phs a "frame"
+  row). Sentinels with a filter did the same, hence conversation taps. Each
   report of a shared pass equals its solo output byte for byte
-  (`test_taps.py`, five fixtures; a tshark check of `builds_tree` per tap).
+  (`test_taps.py`, five fixtures). **Every `-z` pass builds the protocol
+  tree** (`tshark.TREE_FILTER`, `-Y "_ws.malformed || !_ws.malformed"`:
+  every packet, no protocol named, so phs gains no row; the shared runner,
+  Follow Stream and `-z hosts`; as `-R` too in Export Objects' `-2` pass,
+  whose first pass builds no tree without one): a dissector caught in a loop is stopped by
+  the tree's 1,000,000-item cap with a "Dissector bug" warning, and without
+  a tree nothing stops it. tshark 4.2 and 4.6's RDT on a PDU over 64 KiB,
+  and 4.6's DLMS and OpenFlow v6 on Wireshark's `rdt`/`cosem`/`openflow_v6`
+  coverage captures, ran conversations, endpoints, RTP streams and the AI
+  features built on them until killed (2026-12; `dissector-loop.pcap.gz`,
+  `generate.dissector_loop_pcap`: 140 bytes, an exported PDU for `rdt`
+  then 65,544 zeros). Before, only some taps built a tree (`builds_tree`:
+  phs, io,stat, filtered taps), and the key kept reports with and without
+  one apart (network.pcap's SCTP is "Malformed" only with a tree); now all
+  do, so they share. Cost, 200k packets with TCP analysis on: a report
+  alone 10–40% slower (conversations 3.0 → 3.6 s); the summary's six
+  statistics together 7.9–9.6 → 7.4–7.8 s (one pass fewer). The harness's
+  last notes on `rdt_coverage` after that are tshark's own output: a JSON
+  dissection export with bytes (`-x`) writes every field's raw bytes, 6.7 GB
+  for packet 43's capped million items (Wireshark's would too), and the
+  detail of that packet passes `MAX_DETAIL_BYTES`.
   200k packets, TCP analysis on, 4 CPUs: capture profile 19.1 → 13.5 s
   (tshark CPU 68 → 43 s), the summary's six statistics 14.6 → 15.2 s (CPU
   34 → 27 s: the server's 4 request threads start the last two too late to
@@ -1317,7 +1340,12 @@ activity, rows}`, which the webview merges row for row into the table of
   ("[WSUtil WARNING] … Extended value string 'mcc_mnc_codes' forced to
   fall back to linear search", tshark 4.6.8 on a 5G capture; `[Epan
 WARNING]` before 4.6) and their indented continuation are logged once
-  each and dropped, so they no longer show up as capture warnings.
+  each and dropped, so they no longer show up as capture warnings. So are
+  informational lines (`MESSAGE`, `INFO`, `DEBUG`, `NOISY`): tshark 5.0
+  prints "[(none) MESSAGE] -- JSON Dictionary: No config.txt or
+  jsonmain.xml in …/json (using generic mode)" on every run, which became
+  a warning of every open, filter errors' text and a "refused field" in
+  the VoIP pass (Homebrew moved macOS CI to 5.0.0 on 2026-12-10).
 - **Never `str.splitlines()` on packet-derived text**: it also splits on
   `\x1c`–`\x1e`, `\x85`, `\u2028`… Stats parsers use `_lines()` (split on `\n`).
 - **Panel placement** (`pcapViewer.panelPlacement`: beside, below;
@@ -1505,6 +1533,10 @@ pdml` (and `-x`) reads the whole file as one record whose tree is "PCAP
   their start (a truncated copy in the work dir; `truncated` and a note),
   compressed ones that big are refused (a cut gzip isn't readable).
   Cached on the `_Open`. The file view opens only its first node.
+  tshark 5.0 labels pcapng blocks "Block 1", "Block 0"… (the number after
+  the type) unless `file-pcapng.additional_block_info` is on, which adds
+  offsets and lengths too, so `_label_pcapng_blocks` puts 4.x's "Block 3:
+  Enhanced Packet Block 1" back from each block's "Block Type" field.
 - **Export PDUs** (`export_pdu_taps`, `export_pdus {tap, filter, dest}`,
   `commands/exportPdus.ts`): `tshark -U <tap>` (the taps: tshark lists
   them on stderr for an unknown name, `-U ""`, but only with `-r` and `-w`
@@ -2468,6 +2500,17 @@ iax2.type == 2)`, and `_rtp_pass` feeds `iax2_as_rtp` lines (counted
   The fixture keeps one DataType per packet; real captures lose those
   messages' later fields on 4.2.2. H.323 client ports avoid 40000+ (tshark's
   SAP dissector claims them before port 1720's H.225).
+  **tshark 5.0's Q.931 bug**: `is_tpkt()` became a bool but
+  `dissect_q931_tpkt_heur` still rejects a packet when it says "TPKT", and
+  that heuristic is the only way to TCP port 1720 (Decode As offers no
+  Q.931 or H.225 for `tcp.port`), so 5.0.x lists no H.323 call (Wireshark
+  5.0 itself neither); master fixed it on 2026-11-05 ("Q.931, T.38: Fix the
+  inverted is_tpkt() checks"), not 5.0.0 or 5.0.1rc0. Tests that need
+  H.323 carry the `h323` marker (`@h323` in Gherkin), which
+  `test/backend/conftest.py` skips when `tshark_reads_h225()` (one `-Y
+h225` pass over voip-other.pcap) finds none; the others take
+  `h323_decoded` or find calls by protocol (`I list the IAX2 calls`), so
+  IAX2 and MGCP stay checked on 5.0.
 - **Capture editing** (`editing.py`, `edit_capture {operation, …, dest | dir}`;
   `commands/editCapture.ts`): one editcap run over the whole file (not the
   view; comment edits not included) into `dest` via `atomic_output`, `-F
@@ -2687,7 +2730,12 @@ stream, sessionId}`. The query stays short: expert rows (sanitized by
   `letToolsRead` (toolCaptures.ts) adds it to the readable places (with the
   open captures, until VS Code restarts); it went to `@pcap` when outside
   the workspace (the smoke test compares with a copy in the temp folder and
-  runs `pcap_compare` on it). `@pcap` answers once per window with
+  runs `pcap_compare` on it). The request names it `picked:N/<file name>`
+  (`pickedName`, the number `letToolsRead` gives it), which
+  `resolveToolCapture` takes to that very file before anything else: its
+  file name alone also named a file of that name beside the open capture,
+  which the tools look in first, and that one was compared instead (Codex
+  review of the 0.40.2 PR; the smoke test puts such a decoy there). `@pcap` answers once per window with
   `PCAP_RETIREMENT_NOTE` where the tools API exists. Under tests
   (`ExtensionMode.Test` only: a query can hold the user's question, and the
   extension's API is open to every extension; Codex review of the 0.37.0
@@ -3154,7 +3202,9 @@ false` the open capture's slot is free, so `files` holds up to 101. The
   (`actions/cache/save` with `if: always()`): `actions/cache` saves only
   when the job succeeds, and a run with problems fails. tshark 4.6.9 on
   macOS timed out (120 s) on `cosem_coverage.pcap.gz`'s conversations,
-  expert, VoIP, triage and profile passes; not yet looked into.
+  expert, VoIP, triage and profile passes: its DLMS dissector loops on
+  packet 109 where no protocol tree is built (explained in 2026-12, see
+  _Shared tap passes_).
   The second weekly run lost both runners mid-run (no report, no cache
   saved; macOS left no log at all): tshark 4.2.2 dissecting one SPOOLSS
   response of `dcerpc_spoolss_coverage.pcap.gz` takes 4–5 GB per pass (its
@@ -3219,10 +3269,11 @@ false` the open capture's slot is free, so `files` holds up to 101. The
   child exits with 0 (`_exited_cleanly`). Cut PDML from a crash
   (`rtcp_coverage`) is the crash's ToolError, not a PdmlError (`_dissect`).
   `record_count` counts lines of packet numbers only (4.6 printed 14 more
-  words for `drdynvc_coverage`'s 139 packets). Not yet explained, 4.6 only:
-  `drdynvc_coverage`'s HTTP and TLS session tables empty where tshark finds
-  2 each, and `openflow_v6`/`rdt_coverage` passes not answering in 120 s
-  with no busy tshark. The rerun's Linux job (4.2.2) timed out on
+  words for `drdynvc_coverage`'s 139 packets). Not yet explained then, 4.6
+  only: `drdynvc_coverage`'s HTTP and TLS session tables empty where
+  tshark finds 2 each (the harness's own count, see below), and
+  `openflow_v6`/`rdt_coverage` passes not answering in 120 s (dissector
+  loops without a tree, see _Shared tap passes_). The rerun's Linux job (4.2.2) timed out on
   `drdynvc_coverage`'s triage with no busy tshark, where 4.2.2's two-pass
   run segfaults in 0.15 s locally (60 of 60 runs, as root or not): most
   likely the runner's crash handler holding the crashed tshark while it

@@ -200,6 +200,7 @@ def other_calls(service: PcapService, ctx: RequestContext) -> dict[str, Any]:
 
 
 @pytest.mark.tshark
+@pytest.mark.h323
 def test_h323_calls(other_calls: dict[str, Any]) -> None:
     calls = [c for c in other_calls["calls"] if c["protocol"] == "H.323"]
     tunnelled, separate, busy = calls
@@ -305,22 +306,24 @@ def test_mgcp_calls(service: PcapService, other_calls: dict[str, Any],
 
 
 @pytest.mark.tshark
-def test_calls_in_start_order(other_calls: dict[str, Any]) -> None:
+def test_calls_in_start_order(other_calls: dict[str, Any], h323_decoded: bool) -> None:
     calls = other_calls["calls"]
-    assert [c["protocol"] for c in calls] == ["H.323"] * 3 + ["IAX2"] * 2 + ["MGCP"] * 2
+    h323 = ["H.323"] * 3 if h323_decoded else []
+    assert [c["protocol"] for c in calls] == [*h323, "IAX2", "IAX2", "MGCP", "MGCP"]
     assert [c["id"] for c in calls] == list(range(len(calls)))
     assert [c["start"] for c in calls] == sorted(c["start"] for c in calls)
 
 
 @pytest.mark.tshark
 def test_refused_fields_are_left_out(service: PcapService, ctx: RequestContext,
-                                     monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+                                     monkeypatch: pytest.MonkeyPatch,
+                                     h323_decoded: bool) -> None:  # fmt: skip
     """A field this tshark doesn't know drops out and the pass runs again."""
     monkeypatch.setattr(voip_protocols, "OTHER_FIELDS",
                         [*voip_protocols.OTHER_FIELDS, "iax2.no_such_field"])  # fmt: skip
     service.open({"path": str(FIXTURES / "voip-other.pcap")}, ctx)
     calls = service.voip_calls({}, ctx)["calls"]
-    assert len(calls) == 7
+    assert len(calls) == (7 if h323_decoded else 4)
 
 
 @pytest.mark.tshark

@@ -46,6 +46,33 @@ MAX_QUICK_WINDOW = 5000
 FILE_FORMAT_LIMIT = 256 * 1024
 # The record's wrappers, left out of the file format tree.
 _WRAPPERS = ("geninfo", "frame", "mime_dlt", "fake-field-wrapper")
+# "Block Type: 0x0a0d0d0a: (Section Header Block)": the type's name.
+_BLOCK_TYPE_NAME = re.compile(r"\(([^()]+)\)\s*$")
+
+
+def _label_pcapng_blocks(nodes: list[dict[str, Any]]) -> None:
+    """Give each pcapng block the label tshark 4.x gave it, "Block 3: Enhanced
+    Packet Block 1": tshark 5.0 writes only "Block 1" (the number after the
+    type) unless file-pcapng.additional_block_info is on, which adds offsets
+    and lengths too (and is pcapng.additional_block_info before 5.0). The
+    type's name comes from the block's "Block Type" field."""
+    number = 0
+    for node in nodes:
+        if node.get("name") != "pcapng.block":
+            _label_pcapng_blocks(node.get("children") or [])
+            continue
+        number += 1
+        label = node.get("label", "")
+        if not label.startswith("Block") or ":" in label:
+            continue
+        kind = next(
+            (c for c in node.get("children") or [] if c.get("name") == "pcapng.block.type"), None
+        )
+        found = _BLOCK_TYPE_NAME.search(kind.get("label", "")) if kind else None
+        if found:
+            node["label"] = f"Block {number}: {found.group(1)}{label[len('Block') :]}"
+
+
 # Compressed captures can't be cut short (the rest wouldn't decompress).
 _COMPRESSED_MAGIC = (b"\x1f\x8b", b"\x28\xb5\x2f\xfd", b"\x04\x22\x4d\x18")
 
@@ -216,6 +243,7 @@ class DetailMixin(DissectionMixin):
         )
         # (geninfo, frame and the MIME wrapper first; the file's own tree last.)
         protocols = [n for n in tree if n.get("proto") and n.get("name") not in _WRAPPERS]
+        _label_pcapng_blocks(protocols)
         f.file_format = {
             "tree": protocols or tree,
             "sources": [s.to_json() for s in sources],

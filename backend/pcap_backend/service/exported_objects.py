@@ -11,7 +11,7 @@ from pcap_backend import objects
 from pcap_backend.export import atomic_output, check_destination
 from pcap_backend.objects import ExportedObject
 from pcap_backend.protocol import InvalidParamsError, NotOpenError, RequestContext, param
-from pcap_backend.tshark import StreamResult, ToolError, broke, stream_lines
+from pcap_backend.tshark import TREE_FILTER, StreamResult, ToolError, broke, stream_lines
 
 from .base import ServiceBase
 from .helpers import _fields_args, _rejected_fields, sniff_format
@@ -46,9 +46,11 @@ class ObjectsMixin(ServiceBase):
         overhead = _RECORD_OVERHEAD.get(sniff_format(f.path) or "")
         for _attempt in range(len(wanted)):
             eo = [a for p in objects.PROTOCOLS for a in ("--export-objects", f"{p},{folder / p}")]
+            # -R TREE_FILTER: tshark's first pass builds the tree too, so a
+            # dissector caught in a loop is stopped there (tshark.py).
             argv = f.tshark.argv(
-                "-2", *eo, *_fields_args(wanted), "-E", f"aggregator={objects.AGGREGATOR}",
-                capture=str(f.path),
+                "-2", "-R", TREE_FILTER, *eo, *_fields_args(wanted),
+                "-E", f"aggregator={objects.AGGREGATOR}", capture=str(f.path),
             )  # fmt: skip
             linker = objects.Linker()
             result = StreamResult()
