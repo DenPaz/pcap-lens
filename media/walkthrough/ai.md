@@ -12,10 +12,10 @@ out as stand-ins such as `IP_PRIVATE_1` (`pcapViewer.ai.pseudonymizeAddresses`).
 | ✨ in the filter bar, **Suggest Filter**  | your description, protocol and field names        | nothing more             |
 | ✨ in **Start Capture**'s filter box      | your description, the interfaces' names           | nothing more             |
 | **New Lua Dissector from Description**    | your description and the dissector template       | nothing more             |
-| **Triage Capture**, `@pcap /triage`       | check counts and statistics, no payloads          | `allowCaptureStatistics` |
-| **Summarize Capture**, `@pcap /summary`   | statistics (addresses, host names, counts)        | `allowCaptureStatistics` |
+| **Triage Capture**                        | check counts and statistics, no payloads          | `allowCaptureStatistics` |
+| **Summarize Capture**                     | statistics (addresses, host names, counts)        | `allowCaptureStatistics` |
 | **Ask Copilot** in Expert Info, TCP graph | expert entries or a stream's numbers, no payloads | `allowCaptureStatistics` |
-| `@pcap` questions with tools              | counts and statistics for filters                 | `allowCaptureStatistics` |
+| Questions to the **PCAP Lens** agent      | counts and statistics for filters                 | `allowCaptureStatistics` |
 | **Ask Copilot About This Packet**         | packet rows and dissection trees                  | `allowPacketData`        |
 
 Turn it all off with `pcapViewer.ai.enabled: false`. The README's

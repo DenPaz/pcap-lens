@@ -993,6 +993,33 @@ suite("PCAP Lens smoke test", () => {
         }),
         /`office-before\.pcap` is the baseline.*#pcapCompare/,
       );
+      // A baseline outside the workspace (picked by the user): the agent too, never
+      // @pcap, which VS Code stops running; its compare tool may read that file.
+      const outside = path.join(
+        fs.mkdtempSync(path.join(os.tmpdir(), "pcap-baseline-")),
+        "outside-baseline.pcap",
+      );
+      fs.copyFileSync(path.join(FIXTURES, "office-before.pcap"), outside);
+      assert.match(
+        await asked("pcapViewer.compareCaptures", { other: outside, baseline: "other" }),
+        /`outside-baseline\.pcap` is the baseline.*#pcapCompare/,
+      );
+      const lm = vscode.lm as unknown as {
+        invokeTool?: (
+          name: string,
+          options: { input: object; toolInvocationToken: undefined },
+        ) => Thenable<{ content: { value?: string }[] }>;
+      };
+      if (typeof lm.invokeTool === "function") {
+        const result = await lm.invokeTool("pcap_compare", {
+          input: { other: "outside-baseline.pcap" },
+          toolInvocationToken: undefined,
+        });
+        assert.match(
+          result.content.map((p) => p.value ?? "").join(""),
+          /^Before \(baseline\): outside-baseline\.pcap, 96 packets\. After: office-after\.pcap, 103 packets\./m,
+        );
+      }
       assert.match(
         await asked("pcapViewer.askAboutPackets", [3, 5]),
         /Packets 3 5 .*#pcapPacketDetails/,

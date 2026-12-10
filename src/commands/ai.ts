@@ -18,7 +18,15 @@ import {
   defaultExpertQuestion,
   parseAnomalyArgs,
 } from "../aiAnomaly";
-import { AGENT_MODE, AgentAsk, agentQuery, askInSetting } from "../aiAgentQuery";
+import {
+  AGENT_MODE,
+  AgentAsk,
+  AskRoute,
+  PCAP_RETIREMENT_NOTE,
+  agentQuery,
+  askInSetting,
+  askRoutes,
+} from "../aiAgentQuery";
 import { STATISTICS_CONSENT } from "../aiConsent";
 import { CaptureDiff, compareQuery, parseCompareArgs } from "../aiCompare";
 import { modelItems, modelLabel, unusableReason, unusableWhy } from "../aiModel";
@@ -45,7 +53,7 @@ import {
   ToolCaptures,
   captureLabel,
   resolveToolCapture,
-  toolsCanRead,
+  letToolsRead,
   viewerOf,
 } from "./toolCaptures";
 import { requireSession } from "./filter";
@@ -688,18 +696,23 @@ async function openChatWith(query: string, log: vscode.LogOutputChannel): Promis
   }
 }
 
-/** Whether the viewer's AI buttons ask the PCAP Lens agent (`pcapViewer.ai.askIn`) and its tools exist. */
-function askingAgent(): boolean {
-  return (
-    askInSetting(vscode.workspace.getConfiguration(SECTION).get("ai.askIn")) === "agent" &&
-    toolsRuntime() !== undefined
-  );
+/**
+ * Where a viewer AI command asks first (`askRoutes`: the PCAP Lens agent, or
+ * `@pcap` when chosen or without the tools API; the editor is always last).
+ * `agentCan` false: the agent's tools can't take this request.
+ */
+function askRoute(agentCan = true): AskRoute {
+  return askRoutes({
+    setting: askInSetting(vscode.workspace.getConfiguration(SECTION).get("ai.askIn")),
+    tools: toolsRuntime() !== undefined,
+    agentCan,
+  })[0];
 }
 
 /**
  * Open the chat view in the PCAP Lens agent with `ask`'s request sent (an
  * agent VS Code doesn't know is ignored: the request goes to the current
- * one). False when VS Code can't, and `@pcap` or the editor answer instead.
+ * one). False when VS Code can't, and the editor answers instead.
  */
 async function openAgentWith(ask: AgentAsk, log: vscode.LogOutputChannel): Promise<boolean> {
   if (!(await vscode.commands.getCommands(true)).includes("workbench.action.chat.open")) {
@@ -712,7 +725,7 @@ async function openAgentWith(ask: AgentAsk, log: vscode.LogOutputChannel): Promi
     return true;
   } catch (err) {
     log.info(
-      `workbench.action.chat.open in the ${AGENT_MODE} agent failed (${(err as Error)?.message ?? err}); asking @pcap`,
+      `workbench.action.chat.open in the ${AGENT_MODE} agent failed (${(err as Error)?.message ?? err}); answering in an editor`,
     );
     return false;
   }
@@ -798,7 +811,7 @@ async function answerInEditor(
   shown.find((a) => a.title === pick)?.run();
 }
 
-/** "PCAP: Summarize Capture with Copilot": @pcap /summary in the chat view, else a direct request. */
+/** "PCAP: Summarize Capture with Copilot": the agent (or @pcap /summary), else a direct request. */
 export async function summarizeCapture(
   provider: PcapEditorProvider,
   log: vscode.LogOutputChannel,
@@ -811,15 +824,15 @@ export async function summarizeCapture(
     void vscode.window.showInformationMessage("AI help is turned off (pcapViewer.ai.enabled).");
     return;
   }
-  if (askingAgent()) {
+  const route = askRoute();
+  if (route === "agent") {
     if (!(await statisticsConsent())) {
       return;
     }
     if (await openAgentWith({ kind: "summary", capture: captureLabel(session.uri) }, log)) {
       return;
     }
-  }
-  if (await openChatWith(summaryQuery(), log)) {
+  } else if (route === "pcap" && (await openChatWith(summaryQuery(), log))) {
     return;
   }
   if (await statisticsConsent()) {
@@ -833,7 +846,7 @@ export async function summarizeCapture(
 
 /**
  * "PCAP: Compare Captures with AI…": pick the other capture and the baseline,
- * then ask the agent, else @pcap /compare #N, else an editor. `{other, baseline}`
+ * then ask the agent (or @pcap /compare #N), else an editor. `{other, baseline}`
  * (a path, and "other" or "open" as in the tool) skip the questions.
  */
 export async function compareCaptures(
@@ -863,11 +876,14 @@ export async function compareCaptures(
     void vscode.window.showInformationMessage("Pick another capture to compare with.");
     return;
   }
-  // (the agent's tools read the other capture only where they may: else @pcap, which reads any)
-  if (askingAgent() && toolsCanRead(other.uri, provider, context)) {
+  // (the user picked the other capture for this: the agent's tools may read it
+  // wherever it is, as @pcap could; one not on disk goes to the editor)
+  const route = askRoute(other.uri.scheme === "file");
+  if (route === "agent") {
     if (!(await statisticsConsent())) {
       return;
     }
+    letToolsRead(other.uri);
     const ask: AgentAsk = {
       kind: "compare",
       capture: captureLabel(session.uri),
@@ -877,8 +893,10 @@ export async function compareCaptures(
     if (await openAgentWith(ask, log)) {
       return;
     }
-  }
-  if (await openChatWith(compareQuery(keep(compareSelections, other)), log)) {
+  } else if (
+    route === "pcap" &&
+    (await openChatWith(compareQuery(keep(compareSelections, other)), log))
+  ) {
     return;
   }
   if (await statisticsConsent()) {
@@ -891,7 +909,7 @@ export async function compareCaptures(
   }
 }
 
-/** "PCAP: Triage Capture with AI": @pcap /triage in the chat view, else findings in a Markdown editor. */
+/** "PCAP: Triage Capture with AI": the agent (or @pcap /triage), else findings in a Markdown editor. */
 export async function triageCapture(
   provider: PcapEditorProvider,
   log: vscode.LogOutputChannel,
@@ -904,15 +922,15 @@ export async function triageCapture(
     void vscode.window.showInformationMessage("AI help is turned off (pcapViewer.ai.enabled).");
     return;
   }
-  if (askingAgent()) {
+  const route = askRoute();
+  if (route === "agent") {
     if (!(await statisticsConsent())) {
       return;
     }
     if (await openAgentWith({ kind: "triage", capture: captureLabel(session.uri) }, log)) {
       return;
     }
-  }
-  if (await openChatWith(triageQuery(), log)) {
+  } else if (route === "pcap" && (await openChatWith(triageQuery(), log))) {
     return;
   }
   if (await statisticsConsent()) {
@@ -942,7 +960,7 @@ export type AnomalyAsk =
       sessionId?: number;
     };
 
-/** "Ask Copilot…" from a panel: @pcap /anomaly in the chat view, else a direct request. */
+/** "Ask Copilot…" from a panel: the agent (or @pcap /anomaly), else a direct request. */
 export async function askAboutAnomaly(
   provider: PcapEditorProvider,
   log: vscode.LogOutputChannel,
@@ -974,8 +992,9 @@ export async function askAboutAnomaly(
     target = { kind: "expert", ref: rows ? keepSelection(rows) : undefined };
     question ||= rows ? defaultExpertQuestion(rows) : "";
   }
-  // (a call the panel didn't number stays with @pcap, which takes its summary)
-  if (askingAgent() && (ask.kind !== "call" || ask.callId !== undefined)) {
+  // (a call without its voip_calls number, which the tools take, goes to the editor)
+  const route = askRoute(ask.kind !== "call" || ask.callId !== undefined);
+  if (route === "agent") {
     if (!(await statisticsConsent())) {
       return;
     }
@@ -996,8 +1015,7 @@ export async function askAboutAnomaly(
     if (await openAgentWith(agentAsk, log)) {
       return;
     }
-  }
-  if (await openChatWith(anomalyQuery(target, question), log)) {
+  } else if (route === "pcap" && (await openChatWith(anomalyQuery(target, question), log))) {
     return;
   }
   if (await statisticsConsent()) {
@@ -1013,7 +1031,7 @@ export async function askAboutAnomaly(
   }
 }
 
-/** "Ask Copilot About This Packet…": @pcap /explain in the chat view, else a direct request. */
+/** "Ask Copilot About This Packet…": the agent (or @pcap /explain), else a direct request. */
 export async function askAboutPackets(
   provider: PcapEditorProvider,
   log: vscode.LogOutputChannel,
@@ -1035,7 +1053,8 @@ export async function askAboutPackets(
     void vscode.window.showInformationMessage("Select the packets to ask about first.");
     return;
   }
-  if (askingAgent()) {
+  const route = askRoute();
+  if (route === "agent") {
     if (!(await packetDataConsent()).allowed) {
       return;
     }
@@ -1043,10 +1062,10 @@ export async function askAboutPackets(
     if (await openAgentWith(ask, log)) {
       return;
     }
+  } else if (route === "pcap" && (await openChatWith(explainQuery(picked), log))) {
+    return;
   }
-  if (!(await openChatWith(explainQuery(picked), log))) {
-    await explainInEditor(session, picked);
-  }
+  await explainInEditor(session, picked);
 }
 
 // ---------------------------------------------------------------------- chat participant
@@ -1066,9 +1085,14 @@ function registerChatParticipant(
     log.info("chat API not available: @pcap chat participant not registered");
     return;
   }
+  let retirementNoted = false;
   const participant = vscode.chat.createChatParticipant(
     "pcapViewer.pcap",
     async (request, _context, stream, token) => {
+      if (!retirementNoted && toolsRuntime() !== undefined) {
+        retirementNoted = true; // (once a window: where the agent can take over)
+        stream.markdown(`${PCAP_RETIREMENT_NOTE}\n\n`);
+      }
       if (request.command === "explain") {
         await explainInChat(provider, request.prompt, stream, token);
         return;

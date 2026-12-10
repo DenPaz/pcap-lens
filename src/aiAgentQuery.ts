@@ -23,6 +23,39 @@ export function askInSetting(value: unknown): AskIn {
   return value === "pcap" ? "pcap" : "agent";
 }
 
+/** Where a viewer AI command asks: the agent, `@pcap`, or a Markdown editor (the language model directly). */
+export type AskRoute = "agent" | "pcap" | "editor";
+
+/**
+ * Where a viewer AI command asks, in turn, until one works. `@pcap` only when
+ * chosen, or in a VS Code without the language model tools API (whose chat
+ * still runs participants); otherwise never as a fallback: once VS Code
+ * removes the Local harness (2027-02) nothing would answer it, so a request
+ * the agent can't take (`agentCan` false) or can't open goes to the editor.
+ */
+export function askRoutes(options: {
+  setting: AskIn;
+  /** VS Code has the language model tools API (the agent's tools are registered). */
+  tools: boolean;
+  /** The agent's tools can answer this request. */
+  agentCan?: boolean;
+}): AskRoute[] {
+  if (options.setting === "pcap" || !options.tools) {
+    return ["pcap", "editor"];
+  }
+  return options.agentCan === false ? ["editor"] : ["agent", "editor"];
+}
+
+/**
+ * What `@pcap` says once per window where the agent can take over (VS Code
+ * with the language model tools API): it stops working when VS Code removes
+ * the Local harness, and the PCAP Lens agent does the same with its tools.
+ */
+export const PCAP_RETIREMENT_NOTE =
+  "*`@pcap` stops working when VS Code removes Copilot's Local harness (2027-02). " +
+  "Ask the **PCAP Lens** agent instead (pick it in the chat's agent list): it answers " +
+  "with the same tools, and the viewer's AI buttons already open it.*";
+
 /** The agent's name (agents/pcap-lens.agent.md), which `workbench.action.chat.open`'s `mode` takes. */
 export const AGENT_MODE = "PCAP Lens";
 

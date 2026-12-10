@@ -7,7 +7,7 @@
     "color": "#0b3a73",
     "theme": "dark"
   },
-  "version": "0.40.1",
+  "version": "0.40.2",
   "publisher": "denpaz",
   "license": "MIT",
   "repository": {
@@ -2212,11 +2212,11 @@
             "agent"
           ],
           "enumDescriptions": [
-            "Ask `@pcap` in the chat view (Copilot's Local harness, which VS Code removes in 2027-02)",
+            "Deprecated: ask `@pcap` in the chat view, which only Copilot's Local harness runs (VS Code removes it in 2027-02)",
             "Ask the PCAP Lens agent, which answers with PCAP Lens's tools (VS Code with language model tools; else `@pcap`)"
           ],
           "default": "agent",
-          "markdownDescription": "Where the viewer's AI commands ask: *Summarize Capture*, *Triage Capture*, *Compare Captures*, *Ask Copilot About This Packet…* and the Expert Information, TCP Stream Graph and VoIP Calls panels' *Ask Copilot…*. `agent` opens the chat in the PCAP Lens agent with a request naming the capture and the tools to use; `pcap` opens it with an `@pcap` command, which VS Code's newer Copilot chat doesn't run. A VS Code without language model tools, and a comparison with a capture the tools may not read (outside the workspace, not open, not in Recent Captures), ask `@pcap`. Either way the consent settings decide what is sent."
+          "markdownDescription": "Where the viewer's AI commands ask: *Summarize Capture*, *Triage Capture*, *Compare Captures*, *Ask Copilot About This Packet…* and the Expert Information, TCP Stream Graph and VoIP Calls panels' *Ask Copilot…*. `agent` opens the chat in the PCAP Lens agent with a request naming the capture and the tools to use; `pcap` (deprecated) opens it with an `@pcap` command, which VS Code's newer Copilot chat doesn't run and which stops working when VS Code removes the Local harness (2027-02). A VS Code without language model tools asks `@pcap`. When the chat can't be opened, the answer goes to a Markdown editor. Either way the consent settings decide what is sent."
         },
         "pcapViewer.ai.pseudonymizeAddresses": {
           "type": "boolean",
@@ -2273,7 +2273,7 @@
         "id": "pcapViewer.pcap",
         "name": "pcap",
         "fullName": "PCAP Lens",
-        "description": "Ask about the open capture (answered with tools where VS Code has them) or for a display filter; /summary, /anomaly, /explain",
+        "description": "Deprecated: use the PCAP Lens agent, which VS Code keeps running. Ask about the open capture or for a display filter; /summary, /anomaly, /explain",
         "isSticky": false,
         "commands": [
           {
@@ -3038,7 +3038,7 @@
     "worldmap": "node scripts/world-map.mjs"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
+    "@anthropic-ai/sdk": "^1.16.0",
     "@eslint/js": "^10.0.1",
     "@types/mocha": "^10.0.10",
     "@types/node": "^20.19.43",
@@ -3049,12 +3049,12 @@
     "axe-core": "^4.14.1",
     "c8": "^12.0.0",
     "esbuild": "^0.28.2",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "gifenc": "1.0.3",
     "mocha": "^12.0.3",
     "mocha-smoke": "npm:mocha@^11.8.0",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.65.2",
     "pngjs": "7.0.0",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
