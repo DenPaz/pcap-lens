@@ -13,7 +13,9 @@ commit) that made it. The format follows
   statistics no longer run until stopped on a capture that sends one of
   tshark's dissectors into a loop (RDT, DLMS and OpenFlow, as in some of
   Wireshark's test captures): tshark now stops such a dissector, as it does
-  when it shows the packet.
+  when it shows the packet. [f6a3cee]
+
+[f6a3cee]: https://github.com/DenPaz/pcap-lens/commit/f6a3cee
 
 ## 0.40.2 — 2026-12-10
 
