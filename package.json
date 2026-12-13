@@ -3038,7 +3038,7 @@
     "worldmap": "node scripts/world-map.mjs"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.16.0",
+    "@anthropic-ai/sdk": "^1.19.0",
     "@eslint/js": "^10.0.1",
     "@types/mocha": "^10.0.10",
     "@types/node": "^20.19.43",
@@ -3050,15 +3050,15 @@
     "c8": "^12.0.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-prettier": "^10.2.0",
     "gifenc": "1.0.3",
     "mocha": "^12.0.3",
     "mocha-smoke": "npm:mocha@^11.8.0",
     "playwright-core": "^1.65.2",
     "pngjs": "7.0.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0",
+    "typescript-eslint": "^8.75.0",
     "world-atlas": "2.0.2"
   },
   "packageManager": "pnpm@12.16.1"
