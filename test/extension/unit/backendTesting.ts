@@ -29,7 +29,7 @@ export function tsharkMatches(fixture: string, filter: string): number {
     n =
       run.status === 0
         ? String(run.stdout)
-            .split("\n")
+            .split(/\r?\n/) // (Windows: CRLF)
             .filter((l) => /^\d+$/.test(l)).length
         : 0;
     matches.set(key, n);
