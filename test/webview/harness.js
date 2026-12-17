@@ -17,6 +17,34 @@ const WEBVIEW = path.join(ROOT, "src", "webview");
 const FIXTURES = path.join(ROOT, "test", "fixtures");
 const HAVE_TSHARK = spawnSync("tshark", ["--version"]).status === 0;
 
+/** @type {Map<string, number>} */
+const matches = new Map();
+/**
+ * How many packets of a fixture tshark's display filter matches (0 for a
+ * filter it refuses, such as a field an older tshark lacks), asked once.
+ * What tshark decodes differs by version: 5.0 reads no H.225.0 (its
+ * Q.931-over-TPKT check is inverted: `h225` matches nothing) and warns
+ * about SYNs without TCP options (`tcp.fingerprint.scanner`).
+ * @param {string} fixture
+ * @param {string} filter
+ */
+function tsharkMatches(fixture, filter) {
+  const key = `${fixture}\0${filter}`;
+  let n = matches.get(key);
+  if (n === undefined) {
+    const args = ["-r", path.join(FIXTURES, fixture), "-n", "-Y", filter];
+    const run = spawnSync("tshark", [...args, "-T", "fields", "-e", "frame.number"]);
+    n =
+      run.status === 0
+        ? String(run.stdout)
+            .split("\n")
+            .filter((l) => /^\d+$/.test(l)).length
+        : 0;
+    matches.set(key, n);
+  }
+  return n;
+}
+
 /** playwright-core + the compiled BackendClient, or null when unavailable. */
 function loadDeps() {
   try {
@@ -330,6 +358,7 @@ module.exports = {
   WEBVIEW,
   FIXTURES,
   HAVE_TSHARK,
+  tsharkMatches,
   loadDeps,
   serveWebview,
   renderEditorHtml,

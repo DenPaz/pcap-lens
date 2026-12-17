@@ -23,6 +23,7 @@ const {
   axeViolations,
   trackCoverage,
   FIXTURES,
+  tsharkMatches,
 } = require("./harness");
 
 const deps = loadDeps();
@@ -1734,12 +1735,23 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
   test("expert information in the status bar opens the Expert Information panel", async () => {
     await cleanView();
     await page.waitForSelector("#status-expert:not(.hidden)");
-    // http.pcap has notes (the connection closing) and chats, no warnings or errors.
-    assert.equal(await page.textContent("#status-expert"), "2 notes");
-    assert.ok(await page.isVisible("#status-expert .codicon-info.expert-note"));
+    // http.pcap has notes (the connection closing) and chats, no errors; tshark
+    // 5.0 also warns about its SYN, which has no TCP options. The most severe
+    // kind is shown.
+    const warned = tsharkMatches("http.pcap", "tcp.fingerprint.scanner");
+    assert.equal(await page.textContent("#status-expert"), warned ? "1 warning" : "2 notes");
+    assert.ok(
+      await page.isVisible(
+        warned
+          ? "#status-expert .codicon-warning.expert-warning"
+          : "#status-expert .codicon-info.expert-note",
+      ),
+    );
     assert.match(
       await page.getAttribute("#status-expert", "title"),
-      /^Expert information: 0 errors, 0 warnings, 2 notes, \d+ chats, 0 comments\./,
+      new RegExp(
+        `^Expert information: 0 errors, ${warned} warnings?, 2 notes, \\d+ chats, 0 comments\\.`,
+      ),
     );
     await page.click("#status-expert");
     await expectHostLast(
@@ -3671,7 +3683,8 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
       .filter({ has: page.locator(":scope > .node-row", { hasText: "Transmission Control" }) });
     const flagsItem = tcpItem
       .locator("[role=treeitem]")
-      .filter({ has: page.locator(":scope > .node-row", { hasText: /^Flags:/ }) })
+      // (tshark 5.0 writes the bits first: ".... 0000 0001 1000 = Flags: 0x018 (PSH, ACK)".)
+      .filter({ has: page.locator(":scope > .node-row", { hasText: /^(?:[.01 ]+= )?Flags:/ }) })
       .first();
     const flagsRow = flagsItem.locator(":scope > .node-row");
     await rightClick(flagsRow);
@@ -3686,7 +3699,11 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
     );
     await pickMenu("Collapse Subtrees");
     assert.equal(await flagsItem.getAttribute("aria-expanded"), "false");
-    assert.match((await tree()).selected, /^Flags:/, "the clicked node stays selected");
+    assert.match(
+      (await tree()).selected,
+      /^(?:[.01 ]+= )?Flags:/,
+      "the clicked node stays selected",
+    );
     await rightClick(flagsRow);
     await pickMenu("Expand Subtrees");
     assert.equal(await flagsItem.getAttribute("aria-expanded"), "true");

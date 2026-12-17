@@ -24,7 +24,7 @@ import {
   withoutDigits,
 } from "../../../src/aiToolReports";
 import { BackendClient } from "../../../src/backendClient";
-import { FIXTURES, HAVE_TSHARK, makeClient, startIsolated } from "./backendTesting";
+import { FIXTURES, HAVE_TSHARK, makeClient, startIsolated, tsharkMatches } from "./backendTesting";
 
 const ALL: ToolConsent = { statistics: true, packetData: true };
 const STATS_ONLY: ToolConsent = { statistics: true, packetData: false };
@@ -450,9 +450,17 @@ suite("AI report tools on the real backend", function () {
         /^No call 9: the capture has calls 0 to 4\.$/,
       );
 
+      // (By protocol: tshark 5.0 lists none of the H.323 calls, which start first.)
       const other = await open("voip-other.pcap");
-      const iax = await runTool("pcap_voip_calls", { call: 3 }, other, STATS_ONLY);
-      assert.match(iax.text, /^Call 3 \(IAX2\): /);
+      const { calls: listed } = await other.request<{ calls: { id: number; protocol: string }[] }>(
+        "voip_calls",
+        {},
+        { timeoutMs: 0 },
+      );
+      const iaxId = listed.find((c) => c.protocol === "IAX2")?.id;
+      assert.equal(iaxId, tsharkMatches("voip-other.pcap", "h225") ? 3 : 0);
+      const iax = await runTool("pcap_voip_calls", { call: iaxId }, other, STATS_ONLY);
+      assert.match(iax.text, new RegExp(`^Call ${iaxId} \\(IAX2\\): `));
       assert.match(iax.text, /\| DTMF \(digit hidden\)$/m, "IAX2's DTMF message without its digit");
       assert.doesNotMatch(iax.text, /DTMF 7/);
 
@@ -576,7 +584,13 @@ suite("AI report tools on the real backend", function () {
       triage.text,
       /^- Port scan: 10\.0\.0\.66 reached 5 TCP ports of 10\.0\.0\.80 \(22, 23, 445, 3389, 5900\).* Filter: ip\.src == 10\.0\.0\.66 && ip\.dst == 10\.0\.0\.80 && tcp\.dstport in \{22,23,445,3389,5900\}$/m,
     );
-    assert.match(triage.text, /^Expert information by severity: Warning 5,/m);
+    // The resets; tshark 5.0 adds a warning per SYN without TCP options (13).
+    const scanner = tsharkMatches("office-after.pcap", "tcp.fingerprint.scanner");
+    assert.match(
+      triage.text,
+      new RegExp(`^Expert information by severity: Warning ${5 + scanner},`, "m"),
+    );
+    assert.match(triage.text, /^- Warning Sequence \(TCP\): Connection reset \(RST\) × 5$/m);
     assert.match(triage.text, /^No packets: .*\bmalformed\.$/m);
 
     const asked: [string, string][] = [];

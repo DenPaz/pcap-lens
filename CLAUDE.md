@@ -160,7 +160,13 @@ annotations` (ruff's isort `required-imports` adds it; 3.12/3.13 evaluate
   files in `share/` while tshark reads `share/wireshark/`, and
   ff:ff:ff:ff:ff:ff wasn't "Broadcast": the job links them there, as does
   `realworld.yml`; 5.0 also names TCP port 80 "www-http", IANA's name, which
-  the name-resolution scenario accepts) and Windows (`choco install
+  the name-resolution scenario and the smoke test accept, writes the bits
+  before a bit field's name (".... 0000 0001 1000 = Flags: 0x018"), and
+  warns "(Probable) Massive scanner detected" on a SYN without TCP options
+  (`tcp.fingerprint.scanner`), as the fixtures' scapy SYNs are: the expert
+  tests add `tsharkMatches(…, "tcp.fingerprint.scanner")` warnings. The
+  Node tests found these on their first 5.0 run, 2026-12-13, where the
+  backend's passed) and Windows (`choco install
 wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   30 s and 60 s apart, until `tshark.exe` exists, since the Chocolatey feed
   fails now and then, once even with exit code 0 and nothing installed): lint, backend and
@@ -2510,7 +2516,10 @@ iax2.type == 2)`, and `_rtp_pass` feeds `iax2_as_rtp` lines (counted
   `test/backend/conftest.py` skips when `tshark_reads_h225()` (one `-Y
 h225` pass over voip-other.pcap) finds none; the others take
   `h323_decoded` or find calls by protocol (`I list the IAX2 calls`), so
-  IAX2 and MGCP stay checked on 5.0.
+  IAX2 and MGCP stay checked on 5.0. The Node tests ask tshark the same
+  way: `tsharkMatches(fixture, filter)` (`test/webview/harness.js` and
+  `test/extension/unit/backendTesting.ts`, cached; 0 for a filter tshark
+  refuses), `h225` for the VoIP panel's and the AI tools' call numbers.
 - **Capture editing** (`editing.py`, `edit_capture {operation, …, dest | dir}`;
   `commands/editCapture.ts`): one editcap run over the whole file (not the
   view; comment edits not included) into `dest` via `atomic_output`, `-F
