@@ -102,13 +102,37 @@ _UNSUPPORTED_DATA_RE = re.compile(
 )
 
 
-def _unsupported_data(stderr: str, name: str) -> str | None:
+# gzip, zstd and LZ4 frames: compressed captures, which tshark reads itself.
+COMPRESSED_MAGIC = (b"\x1f\x8b", b"\x28\xb5\x2f\xfd", b"\x04\x22\x4d\x18")
+# tshark 4.6 and 5.0 check a NetMon file's tables against the file's size,
+# which for a compressed file is the compressed size, and call the file
+# damaged (Wireshark's netmon_comment.cap.gz, found by test/realworld; fixed
+# on Wireshark's master in 2026-11, "wiretap: netmon: Support compressed
+# files again", not in 4.6 or 5.0). Unpacked, the same file reads.
+_NETMON_SIZE_RE = re.compile(r"\(netmon: [^)\n]* does not fit into a file of size \d+\)")
+
+
+def _compressed(path: Path) -> bool:
+    try:
+        with path.open("rb") as fh:
+            return fh.read(4).startswith(COMPRESSED_MAGIC)
+    except OSError:
+        return False
+
+
+def _unsupported_data(stderr: str, path: Path) -> str | None:
     """Why tshark can't read a capture's packets, if that's what it said."""
+    if _NETMON_SIZE_RE.search(stderr) and _compressed(path):
+        return (
+            f"{path.name} is a compressed NetMon capture, which this tshark can't read"
+            " (a bug of Wireshark 4.6 and 5.0, fixed in later versions): unpack it and"
+            " open the unpacked file"
+        )
     match = _UNSUPPORTED_DATA_RE.search(stderr)
     if match is None:
         return None
     why = f" ({match['why']})" if match["why"] else ""
-    return f"{name} holds packets tshark can't read{why}"
+    return f"{path.name} holds packets tshark can't read{why}"
 
 
 @dataclass(slots=True)

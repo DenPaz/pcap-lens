@@ -146,7 +146,7 @@ class ToolsMixin(ServiceBase):
         res = run(argv, ctx.token)
         if res.returncode == 0 and not _UNSUPPORTED_RE.search(res.stderr):
             return {"readable": True, "format": sniff_format(path)}
-        if why := _unsupported_data(res.stderr, path.name):
+        if why := _unsupported_data(res.stderr, path):
             return {"readable": False, "message": why}
         if not _UNSUPPORTED_RE.search(res.stderr):
             raise tshark.error(res.stderr, res.returncode, f"tshark could not read {path.name}")

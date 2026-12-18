@@ -643,6 +643,14 @@ max_line`: its first bytes, `length` and `tail`) and
   to its `MAX_BODY_BYTES` (and raises the total by twice that). `_lines`
   collects a line's pieces in a list: adding each chunk to the line so far
   took minutes over http_xpress_blocks' 168 MB line.
+  **Text that isn't UTF-8**: tshark escapes markup but writes a string
+  from the packet into `show` as it is, so 4.6.4's PDML for packet 12 of
+  Wireshark's `mswsp_budget.pcap.gz` (an MS-WSP column name with the bytes
+  `F0 63 63 90`) wasn't well-formed and the whole detail failed;
+  `pdml.parse_xml` (behind `parse_pdml` and HTTP Exchange's
+  `sessions.http_messages`) reads such a document again with bad UTF-8 and
+  the control characters XML can't hold as U+FFFD, as Wireshark draws them,
+  only after a parse error, so a big document isn't decoded twice.
   **Two-pass details**
   (`packet_detail {twoPass: true}`): the webview asks for them when the
   capture is complete (not indexing or capturing) and has at most
@@ -3365,6 +3373,15 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   own now goes through `own_tshark` (None for a failed start, a timeout or
   a signal death), and `_compare_contents` makes the replay's comparisons
   a note when either pass says nothing reliable.
+  The weekly run of 2026-12-14 (the first with Homebrew's tshark 5.0.0 on
+  macOS) found: the PDML with text that isn't UTF-8 (see _Detail_), and
+  Wireshark's new `netmon_comment.cap.gz`, which tshark 4.6 and 5.0 call
+  "damaged or corrupt" because their NetMon reader checks its tables
+  against the compressed file's size (fixed on Wireshark's master,
+  "wiretap: netmon: Support compressed files again", not in 4.6 or 5.0;
+  the unpacked file reads): `_unsupported_data(stderr, path)` makes that,
+  for a compressed file (`state.COMPRESSED_MAGIC`), an
+  UnsupportedFormatError saying to unpack it, in open and `probe_file`.
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage

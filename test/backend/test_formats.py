@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import gzip
 import json
 import struct
 from pathlib import Path
@@ -11,6 +12,7 @@ import pytest
 
 from pcap_backend.pcap_service import PcapService, sniff_format
 from pcap_backend.protocol import RequestContext, UnsupportedFormatError
+from pcap_backend.service.state import _unsupported_data
 
 ROOT = Path(__file__).resolve().parents[2]
 FORMATS = ROOT / "test" / "fixtures" / "formats"
@@ -80,6 +82,25 @@ def test_not_a_capture(service: PcapService, ctx: RequestContext) -> None:
         service.open({"path": str(FORMATS / "notes.log")}, ctx)
     assert info.value.code == -32011
     assert "notes.log is not a capture file" in str(info.value)
+
+
+def test_a_compressed_netmon_file_isnt_called_damaged(tmp_path: Path) -> None:
+    # tshark 4.6 and 5.0 check a NetMon file's tables against the file's
+    # size, the compressed one for a .gz, and call it damaged (Wireshark's
+    # netmon_comment.cap.gz, found by test/realworld; fixed on Wireshark's
+    # master in 2026-11, "wiretap: netmon: Support compressed files again").
+    stderr = (
+        'tshark: The file "x.cap.gz" appears to be damaged or corrupt.\n'
+        "(netmon: frame table is 20 bytes at offset 496, which does not fit into a"
+        " file of size 241)\n"
+    )
+    packed, plain = tmp_path / "x.cap.gz", tmp_path / "x.cap"
+    packed.write_bytes(gzip.compress(b"GMBU" + bytes(124)))
+    plain.write_bytes(b"GMBU" + bytes(124))
+    why = _unsupported_data(stderr, packed)
+    assert why is not None and why.startswith("x.cap.gz is a compressed NetMon capture")
+    assert "unpack it" in why
+    assert _unsupported_data(stderr, plain) is None  # (really damaged: tshark's error)
 
 
 @pytest.mark.tshark
