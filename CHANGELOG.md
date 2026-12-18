@@ -17,10 +17,11 @@ commit) that made it. The format follows
   and unpacking it works. [2d8049d]
 - With tshark 5.0, display filters such as `ip.addr == …` match the packets
   an NFLOG capture carries again: the viewer turns 5.0's
-  `nflog.eth_ip_layout_inside` preference off unless you set it.
+  `nflog.eth_ip_layout_inside` preference off unless you set it. [7c543a3]
 
 [d9fea15]: https://github.com/DenPaz/pcap-lens/commit/d9fea15
 [2d8049d]: https://github.com/DenPaz/pcap-lens/commit/2d8049d
+[7c543a3]: https://github.com/DenPaz/pcap-lens/commit/7c543a3
 
 ## 0.40.3 — 2026-12-10
 
