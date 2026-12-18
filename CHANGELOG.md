@@ -7,6 +7,18 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- A packet whose details hold text that isn't valid UTF-8 (a string straight
+  from the packet, as tshark 4.6 writes it) shows its details instead of
+  failing. [d9fea15]
+- A compressed NetMon capture that tshark 4.6 or 5.0 calls "damaged or
+  corrupt" now says why: those versions can't read compressed NetMon files,
+  and unpacking it works. [2d8049d]
+
+[d9fea15]: https://github.com/DenPaz/pcap-lens/commit/d9fea15
+[2d8049d]: https://github.com/DenPaz/pcap-lens/commit/2d8049d
+
 ## 0.40.3 — 2026-12-10
 
 0.40.2 was never published: a review of its release found that _Compare
