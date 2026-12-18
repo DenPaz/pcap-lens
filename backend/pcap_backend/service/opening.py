@@ -32,7 +32,14 @@ from pcap_backend.protocol import (
     param,
     str_list,
 )
-from pcap_backend.tshark import ConfigError, DissectionOptions, ToolError, Tshark, run
+from pcap_backend.tshark import (
+    NFLOG_LAYOUT_PREF,
+    ConfigError,
+    DissectionOptions,
+    ToolError,
+    Tshark,
+    run,
+)
 
 from .helpers import (
     _fields_args,
@@ -621,6 +628,7 @@ class OpeningMixin(CommentsMixin):
         its script is one; ``uat:maxmind_db_paths`` without MaxMind support
         another.)"""
         warnings: list[str] = []
+        layout_chosen = NFLOG_LAYOUT_PREF in dict(options.prefs)  # (kept even if refused)
         if options.protocols or options.heuristics:
             known = self._protocol_list(self._require_tshark().with_options(options), ctx.token)
             options, warnings = options.without_unknown(known.protocols, known.heuristics)
@@ -631,6 +639,16 @@ class OpeningMixin(CommentsMixin):
                 break
             options, warning = options.without(refused)
             warnings.append(warning)
+        tshark = self._require_tshark().with_options(options)
+        if (
+            not layout_chosen
+            and tshark.wireshark_pref(NFLOG_LAYOUT_PREF, ctx.token) is None
+            and tshark.knows_pref(NFLOG_LAYOUT_PREF, "FALSE", ctx.token)
+        ):
+            # tshark 5.0 dissects what NFLOG carries inside NFLOG's tree, where
+            # a display filter finds it only when it names nflog too (ip.addr
+            # alone matched nothing): keep 4.x's layout unless the user chose.
+            options = replace(options, prefs=(*options.prefs, (NFLOG_LAYOUT_PREF, "FALSE")))
         if (
             options.geoip
             and options.names is not None

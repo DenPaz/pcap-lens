@@ -1732,6 +1732,23 @@ number`, `One of: …` + `(case-insensitive).`, ranges, colors, paths,
   <proto>…_ for the node's top-level protocol (`lib.prefsProtocol`; not
   geninfo or fake-field-wrapper), posting `protocolPrefs`. `{protocol,
 quiet: true}` returns the list (smoke test).
+- **NFLOG layout** (tshark 5.0, `tshark.NFLOG_LAYOUT_PREF`): 5.0's NFLOG
+  dissector ("NFLOG: Enhance nflog dissect", 2025-11) adds the packet NFLOG
+  carries under NFLOG's TLV subtree when `nflog.eth_ip_layout_inside` is on
+  (its default), and that subtree only exists when the filter names
+  `nflog`: `-Y "ip.addr == X"` matched no NFLOG packet, `nflog && ip.addr
+== X` did (Wireshark's master still has it; found by the weekly run's
+  overview rows). `_known_switches` adds `-o
+nflog.eth_ip_layout_inside:FALSE` (4.x's layout: IP at the top level)
+  when tshark takes the preference (`Tshark.knows_pref`, once per tshark)
+  and neither `pcapViewer.prefs` (checked before the refused-option loop)
+  nor Wireshark's preferences (`Tshark.wireshark_pref`: the profile's or
+  personal `preferences`, then the global one) set it. It is in the
+  options, so every pass and the saved-index key have it. `protocol_prefs`
+  shows FALSE as its default and Wireshark's value only when set, so
+  Protocol Preferences says what the viewer uses. `nflog.pcap`
+  (`generate.nflog_pcap`, link type 239 by hand) has two UDP datagrams to
+  10.1.0.2 and a TCP SYN; `test_nflog.py`.
 - **Decode As choices** come from tshark itself: an invalid `-d` rule makes it
   print "Valid layer types are:" or "Valid protocols for layer type X are:"
   lists (parsed by `parse_decode_as_choices`, cached). An unknown layer gets
@@ -3382,6 +3399,9 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   the unpacked file reads): `_unsupported_data(stderr, path)` makes that,
   for a compressed file (`state.COMPRESSED_MAGIC`), an
   UnsupportedFormatError saying to unpack it, in open and `probe_file`.
+  The same run's overview rows of four NFLOG captures (`nflog`,
+  `nflog_coverage`, `netlink_netfilter_coverage`, `eth_coverage`) matched
+  nothing under 5.0: see _NFLOG layout_.
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage

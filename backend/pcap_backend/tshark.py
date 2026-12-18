@@ -803,9 +803,15 @@ class _EmptyCapture:
 
 EMPTY_CAPTURE = _EmptyCapture()
 
+# tshark 5.0's NFLOG dissector puts the packet it carries inside NFLOG's tree
+# when this preference is on (its default): display filters then find that
+# packet's fields only when they name nflog too. The viewer turns it off.
+NFLOG_LAYOUT_PREF = "nflog.eth_ip_layout_inside"
+
 _FOLDERS: dict[Path, str] = {}
 _DECIMAL_COMMA: dict[Path, bool] = {}
 _GEOLOCATES: dict[Path, bool] = {}
+_KNOWN_PREFS: dict[tuple[Path, str], bool] = {}
 _FOLDERS_LOCK = threading.Lock()
 
 
@@ -953,6 +959,32 @@ class Tshark:
             with _FOLDERS_LOCK:
                 _GEOLOCATES[self.path] = cached
         return cached
+
+    def knows_pref(self, key: str, value: str, token: CancelToken | None = None) -> bool:
+        """Whether this tshark takes ``-o key:value`` (it refuses to start for
+        a preference it doesn't know): it reads the empty capture with it,
+        once per tshark."""
+        with _FOLDERS_LOCK:
+            cached = _KNOWN_PREFS.get((self.path, key))
+        if cached is None:
+            argv = [str(self.path), "-o", f"{key}:{value}", "-r", str(EMPTY_CAPTURE.get())]
+            cached = run(argv, token).returncode == 0
+            with _FOLDERS_LOCK:
+                _KNOWN_PREFS[(self.path, key)] = cached
+        return cached
+
+    def wireshark_pref(self, key: str, token: CancelToken | None = None) -> str | None:
+        """The value Wireshark's own preferences give ``key`` (the profile in
+        use, else the personal configuration, then the global one), or None
+        when they leave it at its default."""
+        personal, global_ = wsprofile.config_folders(self.folders(token))
+        profile = self.profile_config(token)
+        for folder in (profile[1] if profile else personal, global_):
+            if folder is not None:
+                value = wsprofile.preference(wsprofile.read_text(folder / "preferences"), key)
+                if value is not None:
+                    return value
+        return None
 
     def version(self) -> str:
         res = run([str(self.path), "--version"])

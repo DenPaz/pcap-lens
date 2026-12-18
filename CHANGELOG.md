@@ -15,6 +15,9 @@ commit) that made it. The format follows
 - A compressed NetMon capture that tshark 4.6 or 5.0 calls "damaged or
   corrupt" now says why: those versions can't read compressed NetMon files,
   and unpacking it works. [2d8049d]
+- With tshark 5.0, display filters such as `ip.addr == …` match the packets
+  an NFLOG capture carries again: the viewer turns 5.0's
+  `nflog.eth_ip_layout_inside` preference off unless you set it.
 
 [d9fea15]: https://github.com/DenPaz/pcap-lens/commit/d9fea15
 [2d8049d]: https://github.com/DenPaz/pcap-lens/commit/2d8049d
