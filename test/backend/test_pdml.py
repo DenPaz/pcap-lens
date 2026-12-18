@@ -98,6 +98,24 @@ def test_parse_pdml_errors() -> None:
     assert parse_pdml(b"<pdml></pdml>") == []
 
 
+def test_parse_pdml_reads_text_that_isnt_utf8() -> None:
+    # tshark 4.6.4 writes a string from the packet into "show" as it is: MS-WSP
+    # column names in Wireshark's mswsp_budget.pcap.gz (packet 12) hold bytes
+    # that aren't UTF-8, which made the whole packet's PDML unreadable. They
+    # show as U+FFFD, as Wireshark draws them; so does a control character
+    # XML can't hold.
+    pdml = (
+        b'<pdml><packet><proto name="mswsp" showname="MS-WSP" pos="0" size="4">'
+        b'<field name="" show="Col[12] (\xf0cc\x90!V)" size="0" pos="0"/>'
+        b'<field name="" show="ctl\x01" size="0" pos="0"/>'
+        b"</proto></packet></pdml>"
+    )
+    [proto] = parse_pdml(pdml)
+    assert [c["label"] for c in proto["children"]] == ["Col[12] (\ufffdcc\ufffd!V)", "ctl\ufffd"]
+    with pytest.raises(PdmlError):  # (still an error when the XML itself is broken)
+        parse_pdml(b"<pdml><packet>\xf0")
+
+
 HEX_SINGLE = """\
 0000  02 00 00 00 00 02 02 00 00 00 00 01 08 00 45 00   ..............E.
 0010  00 28 00 08                                       .(..

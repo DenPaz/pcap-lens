@@ -35,6 +35,7 @@ from typing import Any
 
 from . import x509
 from .navigation import frame_ranges
+from .pdml import parse_xml
 from .stats import Table, _address_filter, _col
 
 AGGREGATOR = "\x1e"
@@ -365,7 +366,7 @@ def http_messages(pdml: bytes, max_body: int) -> dict[int, list[dict[str, Any]]]
     The body is ``http.file_data``, which tshark de-chunks and decompresses;
     ``decoded`` says it did (Content-Encoding or chunks), at most
     ``max_body`` bytes of it are kept."""
-    root = ET.fromstring(pdml)  # noqa: S314 (tshark's own PDML)
+    root = parse_xml(pdml)
     out: dict[int, list[dict[str, Any]]] = {}
     for packet in root.iter("packet"):
         frame = next(
