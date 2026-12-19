@@ -7,6 +7,8 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.40.4 — 2026-12-19
+
 ### Fixed
 
 - A packet whose details hold text that isn't valid UTF-8 (a string straight
