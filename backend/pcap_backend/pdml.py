@@ -40,7 +40,8 @@ class PdmlError(ValueError):
 
 
 # Characters XML 1.0 can't hold, even escaped: C0 controls but tab, LF, CR.
-_NOT_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
+# (A translate table: CodeQL called the regex's range "overly permissive".)
+_NOT_XML = {c: "\ufffd" for c in range(0x20) if c not in (0x09, 0x0A, 0x0D)}
 
 
 def parse_xml(data: bytes) -> ET.Element:
@@ -54,7 +55,7 @@ def parse_xml(data: bytes) -> ET.Element:
     try:
         return ET.fromstring(data)  # noqa: S314 - trusted producer, escaped content
     except ET.ParseError:
-        text = _NOT_XML.sub("\ufffd", data.decode("utf-8", "replace"))
+        text = data.decode("utf-8", "replace").translate(_NOT_XML)
         cleaned = text.encode()
         if cleaned == data:
             raise
