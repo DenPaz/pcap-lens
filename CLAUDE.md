@@ -3401,7 +3401,12 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   UnsupportedFormatError saying to unpack it, in open and `probe_file`.
   The same run's overview rows of four NFLOG captures (`nflog`,
   `nflog_coverage`, `netlink_netfilter_coverage`, `eth_coverage`) matched
-  nothing under 5.0: see _NFLOG layout_.
+  nothing under 5.0: see _NFLOG layout_. The run after that fix (2026-12-19,
+  on `dev`) found the harness's own passes still dissecting the old way:
+  tcpdump's `nflog.pcap` replayed its 4 datagrams, which the harness's
+  `udp.payload` pass and `scope_copy` didn't see. Every tshark the harness
+  runs for a check of its own starts with `tshark_args()` (`-n`, plus
+  `NFLOG_LAYOUT` when tshark takes it), so it dissects as the viewer does.
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage
