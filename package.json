@@ -3038,7 +3038,7 @@
     "worldmap": "node scripts/world-map.mjs"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.21.0",
+    "@anthropic-ai/sdk": "^1.22.0",
     "@eslint/js": "^10.0.1",
     "@types/mocha": "^10.0.10",
     "@types/node": "^20.19.43",
