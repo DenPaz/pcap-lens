@@ -12,6 +12,31 @@ export const ROOT = path.resolve(__dirname, "../../../..");
 export const FIXTURES = path.join(ROOT, "test", "fixtures");
 export const HAVE_TSHARK = spawnSync("tshark", ["--version"]).status === 0;
 
+const matches = new Map<string, number>();
+/**
+ * How many packets of a fixture tshark's display filter matches (0 for a
+ * filter it refuses, such as a field an older tshark lacks), asked once.
+ * What tshark decodes differs by version: 5.0 reads no H.225.0 (its
+ * Q.931-over-TPKT check is inverted: `h225` matches nothing) and warns
+ * about SYNs without TCP options (`tcp.fingerprint.scanner`).
+ */
+export function tsharkMatches(fixture: string, filter: string): number {
+  const key = `${fixture}\0${filter}`;
+  let n = matches.get(key);
+  if (n === undefined) {
+    const args = ["-r", path.join(FIXTURES, fixture), "-n", "-Y", filter];
+    const run = spawnSync("tshark", [...args, "-T", "fields", "-e", "frame.number"]);
+    n =
+      run.status === 0
+        ? String(run.stdout)
+            .split(/\r?\n/) // (Windows: CRLF)
+            .filter((l) => /^\d+$/.test(l)).length
+        : 0;
+    matches.set(key, n);
+  }
+  return n;
+}
+
 export const logs: string[] = [];
 const logger = {
   info: (m: string) => logs.push(m),

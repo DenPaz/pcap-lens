@@ -13,7 +13,7 @@ from pcap_backend.fields import FieldCatalog
 from pcap_backend.prefs import Preference, parse_prefs, protocols_with_prefs
 from pcap_backend.protocol import InvalidParamsError, RequestContext, param, str_list
 from pcap_backend.protocols import wireshark_switches
-from pcap_backend.tshark import EMPTY_CAPTURE, run
+from pcap_backend.tshark import EMPTY_CAPTURE, NFLOG_LAYOUT_PREF, run
 
 from .base import ServiceBase
 from .helpers import _stderr_warnings
@@ -144,17 +144,21 @@ class DissectionMixin(ServiceBase):
             raise InvalidParamsError(f"{protocol} has no preferences")
         # Not cached: the user may change Wireshark's preferences meanwhile.
         current = _merged_prefs(tshark.glossary("currentprefs", ctx.token))
-        return {
-            "protocol": protocol,
-            "prefs": [
-                {
-                    **p.to_json(),
-                    "default": p.value,
-                    "wireshark": current[p.name].value if p.name in current else p.value,
-                }
-                for p in prefs
-            ],
-        }
+        rows = [
+            {
+                **p.to_json(),
+                "default": p.value,
+                "wireshark": current[p.name].value if p.name in current else p.value,
+            }
+            for p in prefs
+        ]
+        for row in rows:
+            if row["name"] == NFLOG_LAYOUT_PREF:
+                # The viewer's own default (opening.py's _known_switches), which
+                # Wireshark's preferences override when they set it.
+                row["default"] = "FALSE"
+                row["wireshark"] = tshark.wireshark_pref(NFLOG_LAYOUT_PREF, ctx.token) or "FALSE"
+        return {"protocol": protocol, "prefs": rows}
 
     def dissector_names(self, _params: dict[str, Any], ctx: RequestContext) -> dict[str, Any]:
         """The dissectors tshark can be asked for by name (``tshark -G

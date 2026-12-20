@@ -11,6 +11,7 @@ const { isDeepStrictEqual } = require("node:util");
 const {
   FIXTURES,
   HAVE_TSHARK,
+  tsharkMatches,
   loadDeps,
   serveWebview,
   renderPanelHtml,
@@ -2225,17 +2226,27 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
         waitUntil: "load",
       });
       pages.push(problems);
+      // tshark 5.0 decodes no H.225.0 over TPKT: no H.323 call (the first three).
+      const h323 = tsharkMatches("voip-other.pcap", "h225") > 0;
+      const first = h323 ? 3 : 0;
       await page.waitForFunction(
-        () => document.querySelectorAll("#voip-calls tbody tr").length === 7,
+        (n) => document.querySelectorAll("#voip-calls tbody tr").length === n,
+        first + 4,
       );
-      assert.match(await page.textContent(".status"), /^7 calls, 7 streams$/);
+      assert.equal(
+        await page.textContent(".status"),
+        h323 ? "7 calls, 7 streams" : "4 calls, 4 streams",
+      );
       const calls = await page.$$eval("#voip-calls tbody tr", (trs) =>
         trs.map((tr) => [...tr.children].slice(1, 5).map((td) => td.textContent)),
       );
-      assert.deepEqual(calls, [
+      const h323Calls = [
         ["H.323", "alan <1001>", "2002", "Completed"],
         ["H.323", "carl <3003>", "betty <2002>", "Completed"],
         ["H.323", "alan <1001>", "2002", "Rejected (User busy)"],
+      ];
+      assert.deepEqual(calls, [
+        ...(h323 ? h323Calls : []),
         ["IAX2", "Mike <3001>", "4001@default", "Completed"],
         ["IAX2", "3002", "9999", "Rejected (No such context/extension)"],
         ["MGCP", "aaln/1@gw1.example.net", "aaln/1@gw2.example.net", "Completed"],
@@ -2246,12 +2257,14 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
           "Rejected (401 Phone off hook)",
         ],
       ]);
-      // The H.323 call: H.245 inside H.225 messages, an H.245 DTMF digit.
-      assert.equal((await page.$$("#voip-flow .flow-row.voip-rtp")).length, 2);
-      assert.equal(await page.textContent("#voip-call-details h3"), "DTMF: 5");
+      if (h323) {
+        // The H.323 call: H.245 inside H.225 messages, an H.245 DTMF digit.
+        assert.equal((await page.$$("#voip-flow .flow-row.voip-rtp")).length, 2);
+        assert.equal(await page.textContent("#voip-call-details h3"), "DTMF: 5");
+      }
 
       // The IAX2 call: its voice frames are streams of their own.
-      await page.click("#voip-calls tbody tr >> nth=3");
+      await page.click(`#voip-calls tbody tr >> nth=${first}`);
       await page.waitForFunction(
         () => document.querySelectorAll("#voip-flow .flow-row.voip-rtp").length === 2,
       );
@@ -2271,7 +2284,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       );
 
       // The MGCP call: the digits dialled before it, the agent between the gateways.
-      await page.click("#voip-calls tbody tr >> nth=5");
+      await page.click(`#voip-calls tbody tr >> nth=${first + 2}`);
       await page.waitForFunction(() =>
         document.querySelector("#voip-call-facts")?.textContent?.startsWith("Dialled 2002"),
       );

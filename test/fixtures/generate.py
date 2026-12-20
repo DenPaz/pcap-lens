@@ -2277,6 +2277,36 @@ def dissector_loop_pcap() -> bytes:
     return header + struct.pack("<IIII", 1_700_000_000, 0, len(pdu), len(pdu)) + pdu
 
 
+NFLOG_HOSTS = ("10.1.0.1", "10.1.0.2", "10.1.0.3")
+
+
+def nflog_pcap() -> bytes:
+    """Three packets of link type NFLOG (239), as ``tcpdump -i nflog:N``
+    writes them: two UDP datagrams 10.1.0.1 -> 10.1.0.2 and a TCP SYN from
+    10.1.0.3. tshark 5.0 puts NFLOG's IP layer inside NFLOG's tree
+    (``nflog.eth_ip_layout_inside``), and then ``ip.addr == 10.1.0.2``
+    matches nothing unless the filter names ``nflog`` too."""
+
+    def tlv(kind: int, value: bytes) -> bytes:
+        body = struct.pack("<HH", 4 + len(value), kind) + value  # (host byte order)
+        return body + bytes(-len(body) % 4)
+
+    client, server, other = NFLOG_HOSTS
+    payloads = [
+        IP(src=client, dst=server) / UDP(sport=40000, dport=50000) / Raw(b"first"),
+        IP(src=client, dst=server) / UDP(sport=40000, dport=50000) / Raw(b"second"),
+        IP(src=other, dst=client) / TCP(sport=40001, dport=443, flags="S"),
+    ]
+    out = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 262_144, 239)
+    for i, ip in enumerate(payloads):
+        record = struct.pack("!BBH", 2, 0, 7)  # AF_INET, version 0, group 7
+        record += tlv(1, struct.pack("!HBB", 0x0800, 3, 0))  # NFULA_PACKET_HDR
+        record += tlv(10, b"pcap-lens\0")  # NFULA_PREFIX
+        record += tlv(9, bytes(ip))  # NFULA_PAYLOAD
+        out += struct.pack("<IIII", 1_700_000_000 + i, 0, len(record), len(record)) + record
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--large", nargs=2, metavar=("COUNT", "DEST"))
@@ -2323,6 +2353,7 @@ def main() -> None:
     # A truncated file to exercise malformed-capture handling.
     data = (HERE / "http.pcap").read_bytes()
     (HERE / "truncated.pcap").write_bytes(data[: len(data) - 30])
+    (HERE / "nflog.pcap").write_bytes(nflog_pcap())
     (HERE / "dissector-loop.pcap.gz").write_bytes(gzip.compress(dissector_loop_pcap(), mtime=0))
     format_fixtures()
     print(f"fixtures written to {HERE}")

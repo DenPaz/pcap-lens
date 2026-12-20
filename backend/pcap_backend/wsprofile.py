@@ -92,7 +92,7 @@ def profile_dir(personal: Path | None, global_: Path | None, name: str) -> Path 
     return None
 
 
-def _read(path: Path) -> str:
+def read_text(path: Path) -> str:
     try:
         if path.stat().st_size > _MAX_FILE:
             return ""
@@ -271,22 +271,22 @@ def parse_columns(preferences_text: str) -> list[dict[str, str]]:
 def read_profile(folder: Path) -> dict[str, Any]:
     """What a profile holds that PCAP Lens keeps as settings, plus what tshark
     reads from it when the profile is used (counted)."""
-    prefs = _read(folder / "preferences")
+    prefs = read_text(folder / "preferences")
     changed = sum(
         1
         for line in _lines(prefs)
         if line and not line.startswith(("#", " ", "\t")) and ":" in line
     )
     return {
-        "coloringRules": parse_colorfilters(_read(folder / "colorfilters")),
-        "filterButtons": parse_filter_buttons(_read(folder / "dfilter_buttons")),
-        "savedFilters": parse_dfilters(_read(folder / "dfilters")),
+        "coloringRules": parse_colorfilters(read_text(folder / "colorfilters")),
+        "filterButtons": parse_filter_buttons(read_text(folder / "dfilter_buttons")),
+        "savedFilters": parse_dfilters(read_text(folder / "dfilters")),
         # (Same "name" filter format; Wireshark's capture filters, which tshark doesn't read.)
-        "captureFilters": parse_dfilters(_read(folder / "cfilters")),
-        "macros": parse_macros(_read(folder / "dfilter_macros")),
+        "captureFilters": parse_dfilters(read_text(folder / "cfilters")),
+        "macros": parse_macros(read_text(folder / "dfilter_macros")),
         "columns": parse_columns(prefs),
         "preferences": changed,
         "decodeAs": sum(
-            1 for line in _lines(_read(folder / "decode_as_entries")) if uat_fields(line)
+            1 for line in _lines(read_text(folder / "decode_as_entries")) if uat_fields(line)
         ),
     }

@@ -39,6 +39,29 @@ class PdmlError(ValueError):
     """tshark produced PDML we could not parse."""
 
 
+# Characters XML 1.0 can't hold, even escaped: C0 controls but tab, LF, CR.
+# (A translate table: CodeQL called the regex's range "overly permissive".)
+_NOT_XML = {c: "\ufffd" for c in range(0x20) if c not in (0x09, 0x0A, 0x0D)}
+
+
+def parse_xml(data: bytes) -> ET.Element:
+    """tshark's PDML as an element tree. tshark escapes markup but writes
+    strings from the packet as they are, so a "show" can hold bytes that
+    aren't UTF-8 (tshark 4.6.4, MS-WSP column names in Wireshark's
+    mswsp_budget.pcap.gz) or a control character XML can't hold, and the
+    whole document was refused. Then it is read again with those as U+FFFD,
+    as Wireshark draws them; only on that path, so a big document isn't
+    decoded twice. ``ET.ParseError`` when it still can't be read."""
+    try:
+        return ET.fromstring(data)  # noqa: S314 - trusted producer, escaped content
+    except ET.ParseError:
+        text = data.decode("utf-8", "replace").translate(_NOT_XML)
+        cleaned = text.encode()
+        if cleaned == data:
+            raise
+        return ET.fromstring(cleaned)  # noqa: S314 - as above
+
+
 def parse_pdml(
     data: bytes, source_count: int = 1, sources: Sequence[bytes] | None = None
 ) -> list[TreeNode]:
@@ -51,7 +74,7 @@ def parse_pdml(
     "Decompressed 6LoWPAN IPHC" buffer, with no reassembly item before it.
     """
     try:
-        root = ET.fromstring(data)  # noqa: S314 - trusted producer, escaped content
+        root = parse_xml(data)
     except ET.ParseError as exc:
         raise PdmlError(f"could not parse tshark PDML output: {exc}") from exc
     packet = root.find("packet")

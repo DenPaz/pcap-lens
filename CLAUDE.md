@@ -160,7 +160,13 @@ annotations` (ruff's isort `required-imports` adds it; 3.12/3.13 evaluate
   files in `share/` while tshark reads `share/wireshark/`, and
   ff:ff:ff:ff:ff:ff wasn't "Broadcast": the job links them there, as does
   `realworld.yml`; 5.0 also names TCP port 80 "www-http", IANA's name, which
-  the name-resolution scenario accepts) and Windows (`choco install
+  the name-resolution scenario and the smoke test accept, writes the bits
+  before a bit field's name (".... 0000 0001 1000 = Flags: 0x018"), and
+  warns "(Probable) Massive scanner detected" on a SYN without TCP options
+  (`tcp.fingerprint.scanner`), as the fixtures' scapy SYNs are: the expert
+  tests add `tsharkMatches(…, "tcp.fingerprint.scanner")` warnings. The
+  Node tests found these on their first 5.0 run, 2026-12-13, where the
+  backend's passed) and Windows (`choco install
 wireshark`, `C:\Program Files\Wireshark` added to PATH; tried three times,
   30 s and 60 s apart, until `tshark.exe` exists, since the Chocolatey feed
   fails now and then, once even with exit code 0 and nothing installed): lint, backend and
@@ -637,6 +643,14 @@ max_line`: its first bytes, `length` and `tail`) and
   to its `MAX_BODY_BYTES` (and raises the total by twice that). `_lines`
   collects a line's pieces in a list: adding each chunk to the line so far
   took minutes over http_xpress_blocks' 168 MB line.
+  **Text that isn't UTF-8**: tshark escapes markup but writes a string
+  from the packet into `show` as it is, so 4.6.4's PDML for packet 12 of
+  Wireshark's `mswsp_budget.pcap.gz` (an MS-WSP column name with the bytes
+  `F0 63 63 90`) wasn't well-formed and the whole detail failed;
+  `pdml.parse_xml` (behind `parse_pdml` and HTTP Exchange's
+  `sessions.http_messages`) reads such a document again with bad UTF-8 and
+  the control characters XML can't hold as U+FFFD, as Wireshark draws them,
+  only after a parse error, so a big document isn't decoded twice.
   **Two-pass details**
   (`packet_detail {twoPass: true}`): the webview asks for them when the
   capture is complete (not indexing or capturing) and has at most
@@ -1718,6 +1732,23 @@ number`, `One of: …` + `(case-insensitive).`, ranges, colors, paths,
   <proto>…_ for the node's top-level protocol (`lib.prefsProtocol`; not
   geninfo or fake-field-wrapper), posting `protocolPrefs`. `{protocol,
 quiet: true}` returns the list (smoke test).
+- **NFLOG layout** (tshark 5.0, `tshark.NFLOG_LAYOUT_PREF`): 5.0's NFLOG
+  dissector ("NFLOG: Enhance nflog dissect", 2025-11) adds the packet NFLOG
+  carries under NFLOG's TLV subtree when `nflog.eth_ip_layout_inside` is on
+  (its default), and that subtree only exists when the filter names
+  `nflog`: `-Y "ip.addr == X"` matched no NFLOG packet, `nflog && ip.addr
+== X` did (Wireshark's master still has it; found by the weekly run's
+  overview rows). `_known_switches` adds `-o
+nflog.eth_ip_layout_inside:FALSE` (4.x's layout: IP at the top level)
+  when tshark takes the preference (`Tshark.knows_pref`, once per tshark)
+  and neither `pcapViewer.prefs` (checked before the refused-option loop)
+  nor Wireshark's preferences (`Tshark.wireshark_pref`: the profile's or
+  personal `preferences`, then the global one) set it. It is in the
+  options, so every pass and the saved-index key have it. `protocol_prefs`
+  shows FALSE as its default and Wireshark's value only when set, so
+  Protocol Preferences says what the viewer uses. `nflog.pcap`
+  (`generate.nflog_pcap`, link type 239 by hand) has two UDP datagrams to
+  10.1.0.2 and a TCP SYN; `test_nflog.py`.
 - **Decode As choices** come from tshark itself: an invalid `-d` rule makes it
   print "Valid layer types are:" or "Valid protocols for layer type X are:"
   lists (parsed by `parse_decode_as_choices`, cached). An unknown layer gets
@@ -2510,7 +2541,10 @@ iax2.type == 2)`, and `_rtp_pass` feeds `iax2_as_rtp` lines (counted
   `test/backend/conftest.py` skips when `tshark_reads_h225()` (one `-Y
 h225` pass over voip-other.pcap) finds none; the others take
   `h323_decoded` or find calls by protocol (`I list the IAX2 calls`), so
-  IAX2 and MGCP stay checked on 5.0.
+  IAX2 and MGCP stay checked on 5.0. The Node tests ask tshark the same
+  way: `tsharkMatches(fixture, filter)` (`test/webview/harness.js` and
+  `test/extension/unit/backendTesting.ts`, cached; 0 for a filter tshark
+  refuses), `h225` for the VoIP panel's and the AI tools' call numbers.
 - **Capture editing** (`editing.py`, `edit_capture {operation, …, dest | dir}`;
   `commands/editCapture.ts`): one editcap run over the whole file (not the
   view; comment edits not included) into `dest` via `atomic_output`, `-F
@@ -3356,6 +3390,23 @@ stderr, wrote)` is now that check everywhere, and a crash always breaks
   own now goes through `own_tshark` (None for a failed start, a timeout or
   a signal death), and `_compare_contents` makes the replay's comparisons
   a note when either pass says nothing reliable.
+  The weekly run of 2026-12-14 (the first with Homebrew's tshark 5.0.0 on
+  macOS) found: the PDML with text that isn't UTF-8 (see _Detail_), and
+  Wireshark's new `netmon_comment.cap.gz`, which tshark 4.6 and 5.0 call
+  "damaged or corrupt" because their NetMon reader checks its tables
+  against the compressed file's size (fixed on Wireshark's master,
+  "wiretap: netmon: Support compressed files again", not in 4.6 or 5.0;
+  the unpacked file reads): `_unsupported_data(stderr, path)` makes that,
+  for a compressed file (`state.COMPRESSED_MAGIC`), an
+  UnsupportedFormatError saying to unpack it, in open and `probe_file`.
+  The same run's overview rows of four NFLOG captures (`nflog`,
+  `nflog_coverage`, `netlink_netfilter_coverage`, `eth_coverage`) matched
+  nothing under 5.0: see _NFLOG layout_. The run after that fix (2026-12-19,
+  on `dev`) found the harness's own passes still dissecting the old way:
+  tcpdump's `nflog.pcap` replayed its 4 datagrams, which the harness's
+  `udp.payload` pass and `scope_copy` didn't see. Every tshark the harness
+  runs for a check of its own starts with `tshark_args()` (`-n`, plus
+  `NFLOG_LAYOUT` when tshark takes it), so it dissects as the viewer does.
 - **AI answer evals** (`test/evals/cases.json`, `scripts/evals/`): each case
   names a fixture with known problems, the feature (triage, summary,
   compare), `facts` tshark must compute for it (`test_evals.py`: triage

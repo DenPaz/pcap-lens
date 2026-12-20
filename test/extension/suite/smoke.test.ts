@@ -1422,8 +1422,9 @@ suite("PCAP Lens smoke test", () => {
     const cfg = vscode.workspace.getConfiguration("pcapViewer");
     await cfg.update("nameResolution.transport", true, vscode.ConfigurationTarget.Global);
     try {
+      // (tshark 5.0 names TCP port 80 "www-http", as IANA's registry does.)
       await waitForAsync(async () =>
-        (await info())?.startsWith("http(80) → 50000") ? true : undefined,
+        /^(?:www-)?http\(80\) → 50000/.test((await info()) ?? "") ? true : undefined,
       );
       assert.ok(session.names.transport);
     } finally {

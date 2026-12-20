@@ -276,6 +276,19 @@ def test_http_messages_keep_at_most_max_body() -> None:
     assert (message["body"], message["bodySize"], message["truncated"]) == ("6162", 4, True)
 
 
+def test_http_messages_read_text_that_isnt_utf8() -> None:
+    # (As parse_pdml: tshark 4.6 writes a header's bytes as they are.)
+    pdml = (
+        b'<pdml><packet><proto name="frame"><field name="frame.number" show="3"/></proto>'
+        b'<proto name="http"><field name="" show="HTTP/1.1 200 OK\\r\\n">'
+        b'<field name="http.response.code" show="200"/></field>'
+        b'<field name="http.response.line" show="X-Name: caf\xe9&#10;"/>'
+        b"</proto></packet></pdml>"
+    )
+    [message] = sessions.http_messages(pdml, 2)[3]
+    assert message["headers"] == [["X-Name", "caf\ufffd"]]
+
+
 @pytest.mark.tshark
 def test_http_body_decoded(service: PcapService) -> None:
     """objects.pcap's gzip + chunked answer comes back as the text it holds."""

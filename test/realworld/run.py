@@ -428,7 +428,7 @@ class Run:
         own = self.work / f"tshark-own.{kind}"
         with contextlib.suppress(OSError, subprocess.TimeoutExpired):
             subprocess.run(
-                ["tshark", "-n", "-r", self.report.capture, "-F", kind, "-w", str(own)],  # noqa: S607
+                [*tshark_args(), "-r", self.report.capture, "-F", kind, "-w", str(own)],
                 capture_output=True,
                 timeout=300,
                 check=False,
@@ -489,6 +489,33 @@ def busy_summary(reports: list[Report]) -> str | None:
     )
 
 
+# tshark 5.0's NFLOG layout preference, which the viewer turns off (see
+# CLAUDE.md, NFLOG layout): the harness's own passes must dissect as the viewer
+# does, or a filter there misses what NFLOG carries (nflog.pcap's datagrams).
+NFLOG_LAYOUT = ("-o", "nflog.eth_ip_layout_inside:FALSE")
+_EMPTY_PCAP = bytes.fromhex("d4c3b2a1020004000000000000000000ffff000001000000")
+_tshark_args: tuple[str, ...] | None = None
+
+
+def tshark_args() -> tuple[str, ...]:
+    """The start of every tshark command line of the harness's own checks:
+    ``-n``, plus NFLOG_LAYOUT when this tshark takes it (asked once)."""
+    global _tshark_args  # noqa: PLW0603 - one answer per run
+    if _tshark_args is None:
+        knows = False
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty.pcap"
+            empty.write_bytes(_EMPTY_PCAP)
+            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                argv = ["tshark", *NFLOG_LAYOUT, "-r", str(empty)]
+                knows = (
+                    subprocess.run(argv, capture_output=True, timeout=60, check=False).returncode
+                    == 0
+                )
+        _tshark_args = ("tshark", "-n", *(NFLOG_LAYOUT if knows else ()))
+    return _tshark_args
+
+
 def own_tshark(args: list[str], timeout: float = 300) -> str | None:
     """stdout of a tshark run the harness makes for a check of its own, or
     None when it says nothing reliable: it failed to start, timed out, or
@@ -509,7 +536,7 @@ def record_count(path: Path) -> int | None:
     file's system-call events as 0 packets); None when tshark can't say: it
     failed to start, timed out, or crashed or was killed (MemoryWatch:
     dvb_s2_table_coverage.pcap.gz's dissector loop), its count cut short."""
-    out = own_tshark(["tshark", "-n", "-r", str(path), "-T", "fields", "-e", "frame.number"])
+    out = own_tshark([*tshark_args(), "-r", str(path), "-T", "fields", "-e", "frame.number"])
     if out is None:
         return None
     # (Lines of packet numbers only: tshark 4.6 printed 14 more words for
@@ -1039,7 +1066,7 @@ def hierarchy_count(capture: str, name: str) -> int | None:
     """Packets tshark's own protocol hierarchy (``-z io,phs``) counts for a
     protocol, as the overview adds them up: every row of that name, but not
     one nested inside another of the same name."""
-    out = own_tshark(["tshark", "-n", "-q", "-r", capture, "-z", "io,phs"])
+    out = own_tshark([*tshark_args(), "-q", "-r", capture, "-z", "io,phs"])
     if out is None:
         return None
     return phs_count(out, name)
@@ -1148,7 +1175,7 @@ def body_shape_ok(body: dict[str, Any]) -> bool:
 
 def http_request_messages(capture: str) -> int | None:
     """HTTP request messages as tshark reads them (pipelined requests share a packet)."""
-    out = own_tshark(["tshark", "-n", "-r", capture, *HTTP_REQUEST_ARGS])
+    out = own_tshark([*tshark_args(), "-r", capture, *HTTP_REQUEST_ARGS])
     if out is None:
         return None
     # (lines of fields only: tshark 4.6's RDP dissector prints "(84) looks like we
@@ -1172,7 +1199,7 @@ TLS_HELLO_ARGS = (
 
 def tls_connections(capture: str) -> int | None:
     """TCP streams and QUIC connections with a ClientHello, as tshark reads them."""
-    out = own_tshark(["tshark", "-n", "-r", capture, *TLS_HELLO_ARGS])
+    out = own_tshark([*tshark_args(), "-r", capture, *TLS_HELLO_ARGS])
     if out is None:
         return None
     keys = set()
@@ -1365,7 +1392,7 @@ class Sink:
 def follow_payloads(path: Path) -> list[bytes] | None:
     """What tshark's Follow says each direction of the first REPLAY_STREAMS
     TCP streams carried (None: see own_tshark)."""
-    args = ["tshark", "-n", "-q", "-r", str(path)]
+    args = [*tshark_args(), "-q", "-r", str(path)]
     for i in range(REPLAY_STREAMS):
         args += ["-z", f"follow,tcp,raw,{i}"]
     out = own_tshark(args, timeout=600)
@@ -1399,8 +1426,7 @@ def segment_payloads(path: Path) -> tuple[list[bytes], list[bytes]] | None:
     4.2's dropped: m3ua_coverage's first byte.)"""
     n = REPLAY_STREAMS
     args = [
-        "tshark",
-        "-n",
+        *tshark_args(),
         "-r",
         str(path),
         "-Y",
@@ -1622,7 +1648,7 @@ def scope_copy(path: Path, work: Path) -> Path | None:
     """The packets a replay check reads (REPLAY_SCOPE) as a capture of their
     own, written by tshark; None when it can't write them as pcapng."""
     out = work / f"replayed-{path.stem}.pcapng"
-    args = ["tshark", "-n", "-r", str(path), "-Y", REPLAY_SCOPE, "-F", "pcapng", "-w", str(out)]
+    args = [*tshark_args(), "-r", str(path), "-Y", REPLAY_SCOPE, "-F", "pcapng", "-w", str(out)]
     try:
         done = subprocess.run(args, capture_output=True, timeout=600, check=False)
     except (OSError, subprocess.TimeoutExpired):
@@ -1637,7 +1663,7 @@ REPLAYED = "tcp || udp"
 
 def replayable(path: Path, flt: str) -> int | None:
     """How many packets of a capture matching ``flt`` tshark reads as replayable."""
-    args = ["tshark", "-n", "-r", str(path), "-Y", f"({flt}) && ({REPLAYED})"]
+    args = [*tshark_args(), "-r", str(path), "-Y", f"({flt}) && ({REPLAYED})"]
     args += ["-T", "fields", "-e", "frame.number"]
     out = own_tshark(args, timeout=600)
     if out is None:

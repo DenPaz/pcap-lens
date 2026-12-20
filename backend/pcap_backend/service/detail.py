@@ -28,7 +28,7 @@ from pcap_backend.tshark import (
 
 from .dissection import DissectionMixin
 from .helpers import _stderr_warnings
-from .state import _TIME_IDX, _Open
+from .state import _TIME_IDX, COMPRESSED_MAGIC, _Open
 
 # Quick detail: packets dissected before the one asked for (see _quick_detail).
 QUICK_WINDOW = 300
@@ -72,9 +72,6 @@ def _label_pcapng_blocks(nodes: list[dict[str, Any]]) -> None:
         if found:
             node["label"] = f"Block {number}: {found.group(1)}{label[len('Block') :]}"
 
-
-# Compressed captures can't be cut short (the rest wouldn't decompress).
-_COMPRESSED_MAGIC = (b"\x1f\x8b", b"\x28\xb5\x2f\xfd", b"\x04\x22\x4d\x18")
 
 # A packet's PDML stops being read past this: a dissector stuck in a loop
 # fills tshark's tree with a million items (its own limit), gigabytes of PDML
@@ -210,7 +207,8 @@ class DetailMixin(DissectionMixin):
         if truncated:
             with f.path.open("rb") as fh:
                 head = fh.read(FILE_FORMAT_LIMIT)
-            if head.startswith(_COMPRESSED_MAGIC):
+            # (Compressed captures can't be cut short: the rest wouldn't decompress.)
+            if head.startswith(COMPRESSED_MAGIC):
                 raise InvalidParamsError(
                     "this compressed capture is too large to show its file format"
                     f" (more than {FILE_FORMAT_LIMIT // 1024} KB)"

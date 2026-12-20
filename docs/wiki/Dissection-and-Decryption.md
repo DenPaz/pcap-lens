@@ -26,7 +26,10 @@ the structure.
   (`pcapViewer.decodeAs`); **Manage Decode As Rules** lists them.
 - **PCAP: Protocol Preferences…** (also a field's menu): every preference
   tshark has, with its current value and where it comes from (here,
-  Wireshark, default). Changes go to `pcapViewer.prefs`.
+  Wireshark, default). Changes go to `pcapViewer.prefs`. With tshark 5.0,
+  NFLOG's _eth_ip_layout_inside_ is off unless you set it (here or in
+  Wireshark): when on, filters such as `ip.addr == …` don't match the
+  packets NFLOG carries.
 - **PCAP: Enabled Protocols…** switches protocols and heuristic dissectors
   on or off; a field's menu has _Disable Protocol_.
 
