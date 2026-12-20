@@ -170,10 +170,14 @@ git push
 Once it is merged, tag the merge commit on `main` and push the tag:
 
 ```sh
-git fetch origin
-git tag -a v0.5.0 origin/main -m "PCAP Lens 0.5.0"
+pnpm run release:tag 0.5.0   # fetches origin/main and tags it as v0.5.0
 git push origin v0.5.0
 ```
+
+`release:tag` refuses until `main`'s own `package.json` and CHANGELOG hold the
+version, so it can't tag the previous release by running before the merge. A
+tag can't be moved or deleted (a ruleset): a wrong one means shipping the next
+patch version instead.
 
 The tag runs `.github/workflows/release.yml`:
 

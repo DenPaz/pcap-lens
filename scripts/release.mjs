@@ -4,11 +4,13 @@
  *   node scripts/release.mjs prepare 0.2.0   bump package.json, move "Unreleased" to "0.2.0 — <date>"
  *   node scripts/release.mjs check v0.2.0    the tag matches package.json and the CHANGELOG has notes
  *   node scripts/release.mjs notes 0.2.0     print that version's CHANGELOG section
+ *   node scripts/release.mjs tag 0.2.0       tag origin/main as v0.2.0, once main holds that release
  *
  * The CHANGELOG keeps an "## Unreleased" section on top; `prepare` moves its
  * entries under "## <version> — <YYYY-MM-DD>" and leaves it empty. The release
  * workflow (.github/workflows/release.yml) runs `check` and `notes` on a tag.
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -130,6 +132,26 @@ export function releaseProblems(tag, pkgVersion, changelog) {
   return problems;
 }
 
+/**
+ * Problems that should stop tagging origin/main as `v<version>`, from main's
+ * own package.json and CHANGELOG.md: a tag can't be moved or deleted (a
+ * ruleset), and one pushed before the release PR was merged named the
+ * previous release's code twice (0.25.3, 0.40.4).
+ */
+export function tagProblems(version, mainPkgVersion, mainChangelog) {
+  const problems = releaseProblems(`v${version}`, mainPkgVersion, mainChangelog);
+  if (problems.length && mainPkgVersion !== version) {
+    problems.push(
+      `origin/main is still ${mainPkgVersion}: merge the release pull request first, then run this again`,
+    );
+  }
+  return problems;
+}
+
+function git(...args) {
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+}
+
 function read(file) {
   return readFileSync(join(ROOT, file), "utf8");
 }
@@ -151,10 +173,9 @@ function main([command, arg]) {
       writeFileSync(join(ROOT, "package.json"), bumpPackageJson(pkgText, arg));
       console.log(`Prepared ${arg}. Review the diff, then on dev:
   git commit -am "Release ${arg}" && git push
-Open a pull request from dev into main and merge it, then tag the merge commit:
-  git fetch origin && git tag -a v${arg} origin/main -m "PCAP Lens ${arg}"
-  git push origin v${arg}
-Pushing the tag runs .github/workflows/release.yml.`);
+Open a pull request from dev into main and merge it, then tag the merge commit
+(this refuses until main holds ${arg}):
+  pnpm run release:tag ${arg}`);
       return;
     }
     case "check": {
@@ -173,8 +194,28 @@ Pushing the tag runs .github/workflows/release.yml.`);
       process.stdout.write(`${notes}\n`);
       return;
     }
+    case "tag": {
+      if (!arg || !parseVersion(arg)) {
+        throw new Error("usage: release.mjs tag <major.minor.patch>");
+      }
+      // (An explicit destination: a clone that fetches only dev keeps main in
+      // FETCH_HEAD and would leave origin/main missing or stale.)
+      git("fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main");
+      const mainPkg = JSON.parse(git("show", "origin/main:package.json")).version;
+      const problems = tagProblems(arg, mainPkg, git("show", "origin/main:CHANGELOG.md"));
+      if (problems.length) {
+        throw new Error(problems.join("\n"));
+      }
+      git("tag", "-a", `v${arg}`, "origin/main", "-m", `PCAP Lens ${arg}`);
+      console.log(`Tagged origin/main as v${arg}. Push it to release:
+  git push origin v${arg}
+Pushing the tag runs .github/workflows/release.yml.`);
+      return;
+    }
     default:
-      throw new Error("usage: release.mjs prepare <version> | check <tag> | notes [version]");
+      throw new Error(
+        "usage: release.mjs prepare <version> | check <tag> | notes [version] | tag <version>",
+      );
   }
 }
 

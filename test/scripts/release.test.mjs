@@ -7,6 +7,7 @@ import {
   parseVersion,
   prepareChangelog,
   releaseProblems,
+  tagProblems,
   tagVersion,
 } from "../../scripts/release.mjs";
 
@@ -86,6 +87,18 @@ First release.
       "CHANGELOG.md has no notes for 0.3.0",
     ]);
     assert.match(releaseProblems("nightly", "0.2.0", next)[0], /not a release tag/);
+  });
+
+  test("a release is tagged only once main holds it", () => {
+    const next = prepareChangelog(CHANGELOG, "0.2.0", "2026-09-28");
+    assert.deepEqual(tagProblems("0.2.0", "0.2.0", next), []);
+    // (0.40.4: tagged before its release PR was merged, so main was still 0.40.3.)
+    assert.deepEqual(tagProblems("0.2.0", "0.1.0", CHANGELOG), [
+      "the tag says 0.2.0 but package.json says 0.1.0",
+      "CHANGELOG.md has no notes for 0.2.0",
+      "origin/main is still 0.1.0: merge the release pull request first, then run this again",
+    ]);
+    assert.deepEqual(tagProblems("0.3.0", "0.3.0", next), ["CHANGELOG.md has no notes for 0.3.0"]);
   });
 
   test("the repository's CHANGELOG has an Unreleased section and notes for its version", () => {

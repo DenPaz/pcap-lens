@@ -24,7 +24,7 @@ CONTRIBUTING.md for building, testing and releasing (not packaged).
 | Real captures             | `make realworld` (`test/realworld/run.py --fetch wireshark`, then `--fetch tcpdump --quick`; downloads into `~/.cache/pcap-lens-realworld`)              |
 | AI answer evals (by hand) | `pnpm run evals` (asks a model the cases in `test/evals/cases.json`; `-- --prompts <dir>` / `--answers <dir>` without a model)                           |
 | Package                   | `pnpm run package` (vsce, `--no-dependencies`)                                                                                                           |
-| Prepare a release         | `pnpm run release:prepare 0.2.0` on `dev` (then PR `dev` → `main`, tag the merge, push the tag)                                                          |
+| Prepare a release         | `pnpm run release:prepare 0.2.0` on `dev`, PR `dev` → `main`, merge, then `pnpm run release:tag 0.2.0` (refuses until main holds it) and push the tag    |
 | Icon / screenshots        | `node scripts/render-icon.js` / `node scripts/screenshots.js` (after `pnpm run compile`; `CHROMIUM_PATH` for another Chromium)                           |
 | Update dev deps           | `make update` (`ncu -u` within `.ncurc.cjs`, `pnpm install`, `pnpm run codicons`, `pnpm run worldmap`, `uv lock --upgrade`, `uv sync`)                   |
 
@@ -85,7 +85,10 @@ annotations` (ruff's isort `required-imports` adds it; 3.12/3.13 evaluate
   entry requires ES modules (require(esm): Node 20.19+), which VS Code 1.90's
   extension host (Node 20.9) can't, so the smoke suite runs on mocha 11, the
   `mocha-smoke` alias (`npm:mocha@^11`; ncu and Dependabot keep it on 11),
-  and the unit tests on mocha 12. Node ≥ 22.13
+  and the unit tests on mocha 12. `@vscode/test-electron` stays on 3.x
+  (`.ncurc.cjs`, Dependabot): 4.0 declares Node ≥ 24.5, and CI, the release
+  workflow and the dev tools run on Node 22 (Codex review of the 0.40.5
+  release PR; raise them together). Node ≥ 22.13
   is needed for the dev tools. Python dev tools: `uv lock --upgrade`;
   pytest 9.2 needs pytest-bdd ≥ 9.0.1 (9.0.0 read
   `FixtureManager._arg2fixturedefs`, which 9.2 renamed: every acceptance
@@ -3657,7 +3660,12 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
   ships instead. A ruleset refuses deleting or moving any tag, so a tag is
   pushed only after the release PR is merged (0.25.3's went out before and
   named the previous release's code; `check` refused it, 0.25.4 shipped
-  instead). The maintainer pushes tags; a Claude Code session can push
+  instead; 0.40.4's the same way, ten seconds before its merge, and 0.40.5
+  shipped). So the tag is made by `pnpm run release:tag <version>`
+  (`release.mjs tag`): it fetches `origin/main`, and `tagProblems` reads
+  main's own package.json and CHANGELOG.md and refuses ("merge the release
+  pull request first") until main holds that version; then it tags
+  `origin/main` and prints the push. The maintainer pushes tags; a Claude Code session can push
   branches (`dev`, its `claude/…` branch) but not tags (the proxy refuses
   them and the API's ref writes), so it prepares the release PR and hands
   over the tag commands. A
