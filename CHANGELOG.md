@@ -7,7 +7,11 @@ commit) that made it. The format follows
 
 ## Unreleased
 
-## 0.40.4 — 2026-12-19
+## 0.40.5 — 2026-12-20
+
+0.40.4 was never published: its tag was pushed before the release PR was
+merged, so it names 0.40.3's code, and the repository's rules keep tags from
+moving. 0.40.5 holds what 0.40.4 was to ship.
 
 ### Fixed
 
