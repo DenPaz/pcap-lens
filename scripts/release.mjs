@@ -198,7 +198,9 @@ Open a pull request from dev into main and merge it, then tag the merge commit
       if (!arg || !parseVersion(arg)) {
         throw new Error("usage: release.mjs tag <major.minor.patch>");
       }
-      git("fetch", "--quiet", "origin", "main");
+      // (An explicit destination: a clone that fetches only dev keeps main in
+      // FETCH_HEAD and would leave origin/main missing or stale.)
+      git("fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main");
       const mainPkg = JSON.parse(git("show", "origin/main:package.json")).version;
       const problems = tagProblems(arg, mainPkg, git("show", "origin/main:CHANGELOG.md"));
       if (problems.length) {

@@ -7,5 +7,7 @@ module.exports = {
   // Match the Node that VS Code 1.90 runs extensions on (Node 20).
   // mocha-smoke (mocha 11) runs the smoke suite inside VS Code 1.90's Node
   // 20.9, which mocha 12 can't load in.
-  target: (name) => (name === "@types/node" || name === "mocha-smoke" ? "minor" : "latest"),
+  // @vscode/test-electron 4 needs Node 24.5, and CI and the dev tools run on 22.
+  target: (name) =>
+    ["@types/node", "mocha-smoke", "@vscode/test-electron"].includes(name) ? "minor" : "latest",
 };
