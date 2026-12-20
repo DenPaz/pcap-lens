@@ -3034,6 +3034,7 @@
     "test:extension": "pnpm run compile && node ./out/test/extension/runTest.js",
     "package": "vsce package --no-dependencies",
     "release:prepare": "node scripts/release.mjs prepare",
+    "release:tag": "node scripts/release.mjs tag",
     "codicons": "node scripts/sync-codicons.mjs",
     "worldmap": "node scripts/world-map.mjs"
   },

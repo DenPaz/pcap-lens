@@ -24,7 +24,7 @@ CONTRIBUTING.md for building, testing and releasing (not packaged).
 | Real captures             | `make realworld` (`test/realworld/run.py --fetch wireshark`, then `--fetch tcpdump --quick`; downloads into `~/.cache/pcap-lens-realworld`)              |
 | AI answer evals (by hand) | `pnpm run evals` (asks a model the cases in `test/evals/cases.json`; `-- --prompts <dir>` / `--answers <dir>` without a model)                           |
 | Package                   | `pnpm run package` (vsce, `--no-dependencies`)                                                                                                           |
-| Prepare a release         | `pnpm run release:prepare 0.2.0` on `dev` (then PR `dev` → `main`, tag the merge, push the tag)                                                          |
+| Prepare a release         | `pnpm run release:prepare 0.2.0` on `dev`, PR `dev` → `main`, merge, then `pnpm run release:tag 0.2.0` (refuses until main holds it) and push the tag    |
 | Icon / screenshots        | `node scripts/render-icon.js` / `node scripts/screenshots.js` (after `pnpm run compile`; `CHROMIUM_PATH` for another Chromium)                           |
 | Update dev deps           | `make update` (`ncu -u` within `.ncurc.cjs`, `pnpm install`, `pnpm run codicons`, `pnpm run worldmap`, `uv lock --upgrade`, `uv sync`)                   |
 
@@ -3657,7 +3657,12 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
   ships instead. A ruleset refuses deleting or moving any tag, so a tag is
   pushed only after the release PR is merged (0.25.3's went out before and
   named the previous release's code; `check` refused it, 0.25.4 shipped
-  instead). The maintainer pushes tags; a Claude Code session can push
+  instead; 0.40.4's the same way, ten seconds before its merge, and 0.40.5
+  shipped). So the tag is made by `pnpm run release:tag <version>`
+  (`release.mjs tag`): it fetches `origin/main`, and `tagProblems` reads
+  main's own package.json and CHANGELOG.md and refuses ("merge the release
+  pull request first") until main holds that version; then it tags
+  `origin/main` and prints the push. The maintainer pushes tags; a Claude Code session can push
   branches (`dev`, its `claude/…` branch) but not tags (the proxy refuses
   them and the API's ref writes), so it prepares the release PR and hands
   over the tag commands. A
