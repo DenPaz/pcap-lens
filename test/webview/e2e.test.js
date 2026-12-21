@@ -2974,6 +2974,21 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
         );
       });
       assert.ok(aligned < 1, `info ${aligned}px off its header`);
+      // Info hidden: no room is kept for it, so the columns that fit keep
+      // their widths (Codex review of the 0.41.0 PR).
+      await page.click("#list-header > div[data-id='info']", { button: "right" });
+      await pickMenu("Hide “Info”");
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector("#list-header > div[data-id='destination']")
+            ?.getBoundingClientRect().width === 150,
+      );
+      await page.click("#list-header > div[data-id='source']", { button: "right" });
+      await pickMenu("Columns");
+      await page.waitForSelector("#context-menu-1 .item.checkable");
+      await pickMenu("Info");
+      await page.waitForSelector("#list-header > div[data-id='info']");
       // A column the user sized (here: fitted to its contents) keeps its width.
       await page.setViewportSize({ width: 1200, height: 800 });
       await page.dblclick("#list-header > div[data-id='source'] .resize-handle");

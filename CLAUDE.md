@@ -3846,7 +3846,9 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
     left, at least 120. Every track is in px but Info's `minmax(N px, 1fr)`,
     so the header (10 px narrower, for the scrollbar) and the rows line up.
     Before (2026-12), the fixed widths pushed Info out of a 600 px editor:
-    the list doesn't scroll sideways.
+    the list doesn't scroll sideways. With Info hidden nothing is kept for
+    it (`fitColumnWidths(…, info)`): the columns shrink only when they don't
+    fit (Codex review of the 0.41.0 PR: a hidden Info still took 240 px).
 - **Commands menu** (☰ `#filter-menu` after `#filter-field`; `commandMenu.ts`,
   `main.js` `commandsMenu`): the list is built from package.json
   (`context.extension.packageJSON`: `contributes.commands` plus the first

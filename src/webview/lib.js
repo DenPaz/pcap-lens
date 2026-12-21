@@ -100,14 +100,18 @@
    *
    * @param {{id: string, width: number, fixed: boolean}[]} cols the columns but Info
    * @param {number} available the list's width
+   * @param {boolean} [info] whether Info is shown: hidden, no room is kept
+   *   for it and the columns shrink only when they don't fit (Codex review
+   *   of the 0.41.0 PR: a hidden Info still took 240 px from them)
    * @returns {{widths: number[], info: number}}
    */
-  function fitColumnWidths(cols, available) {
+  function fitColumnWidths(cols, available, info = true) {
     const widths = cols.map((c) => c.width);
     const used = widths.reduce((a, b) => a + b, 0);
-    const deficit = used + INFO_WIDTH - available;
+    const reserved = info ? INFO_WIDTH : 0;
+    const deficit = used + reserved - available;
     if (!(available > 0) || deficit <= 0) {
-      return { widths, info: INFO_WIDTH };
+      return { widths, info: reserved };
     }
     const slack = cols.map((c) =>
       c.fixed ? 0 : Math.max(0, c.width - (COLUMN_MIN_WIDTHS[c.id] ?? 60)),
@@ -116,6 +120,9 @@
     const share = total > 0 ? Math.min(1, deficit / total) : 0;
     const fitted = widths.map((w, i) => w - Math.round(slack[i] * share));
     const rest = available - fitted.reduce((a, b) => a + b, 0);
+    if (!info) {
+      return { widths: fitted, info: 0 };
+    }
     return { widths: fitted, info: Math.max(INFO_MIN_WIDTH, Math.min(INFO_WIDTH, rest)) };
   }
 

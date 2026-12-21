@@ -55,7 +55,11 @@ export function applyColumnWidths() {
         CUSTOM_WIDTH,
       fixed: state.widths[c.id] !== undefined,
     }));
-  const fit = lib.fitColumnWidths(others, el.viewport.clientWidth);
+  const fit = lib.fitColumnWidths(
+    others,
+    el.viewport.clientWidth,
+    cols.some((c) => c.id === "info"),
+  );
   const widths = new Map(others.map((c, i) => [c.id, fit.widths[i]]));
   el.list.style.setProperty(
     "--cols",

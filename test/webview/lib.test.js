@@ -1717,6 +1717,16 @@ suite("webview lib: coloring", () => {
       info: 190,
     });
     assert.deepEqual(lib.fitColumnWidths(cols, 0).widths, [70, 100, 150, 150, 80, 64]);
+    // Info hidden: no room kept for it. 700 px holds the six columns (614 px)
+    // as they are; 500 px shrinks them to fit, not 240 px further.
+    assert.deepEqual(lib.fitColumnWidths(cols, 700, false), {
+      widths: [70, 100, 150, 150, 80, 64],
+      info: 0,
+    });
+    const noInfo = lib.fitColumnWidths(cols, 500, false);
+    assert.equal(noInfo.info, 0);
+    const sum = noInfo.widths.reduce((a, b) => a + b, 0);
+    assert.ok(sum <= 501 && sum >= 499, `${noInfo.widths} = ${sum}`);
   });
 
   test("bytesLayout and byteGroupEnds: the bytes pane's rows", () => {
