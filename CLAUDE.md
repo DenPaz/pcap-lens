@@ -3828,6 +3828,15 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
     the column like a spreadsheet (`fitColumnToContents`: the title and the
     drawn rows' cells measured on a canvas, 40–800 px; also the header
     menu's _Resize to Contents_). Info has no handle: it takes the rest.
+    **Narrow lists** (`lib.fitColumnWidths`, `applyColumnWidths`, rerun by a
+    ResizeObserver on `#list-viewport` when its width changes): Info gets at
+    least `INFO_WIDTH` (240 px); when the others leave less, the columns the
+    user didn't size (no `state.widths` entry) give up their room above
+    `COLUMN_MIN_WIDTHS` (custom: 60) in proportion, and Info gets what is
+    left, at least 120. Every track is in px but Info's `minmax(N px, 1fr)`,
+    so the header (10 px narrower, for the scrollbar) and the rows line up.
+    Before (2026-12), the fixed widths pushed Info out of a 600 px editor:
+    the list doesn't scroll sideways.
 - **Commands menu** (☰ `#filter-menu` after `#filter-field`; `commandMenu.ts`,
   `main.js` `commandsMenu`): the list is built from package.json
   (`context.extension.packageJSON`: `contributes.commands` plus the first
@@ -3953,7 +3962,8 @@ action (null = disabled), checked, children, title}` and `"-"`
   Reset Pane Sizes; picking posts `setPaneLayout`, the host writes the
   settings (`updateSetting`) and every viewer gets them back. The webview
   state keeps the last layout, so a reload doesn't flash the default.
-  **Bytes pane rows** (`pcapViewer.bytesPane.bytesPerRow` 4–64,
+  **Bytes pane rows** (`pcapViewer.bytesPane.bytesPerRow` 4–64, or 0,
+  the default since 2026-12: fitted,
   `groupSize` (0 = no gaps; a group as wide as the row is none),
   `wrapText`; `normalizeBytesLayout` / `lib.bytesLayout`, posted as
   `bytesLayout {layout}` like `listDensity`; adapted from Crumbs, 2026-12):
@@ -3963,8 +3973,17 @@ action (null = disabled), checked, children, title}` and `"-"`
   `ResizeObserver`) measures one row once per draw with the text beside
   (rows are `width: max-content`), then sets `#bytes-view.wrap-text` when
   that is wider than the pane: the text becomes a block under the bytes,
-  indented by `--off-chars` (the offset's digits, set through CSSOM). Only
-  the viewer's pane: Show Packet Bytes and the packet window keep 16.
+  indented by `--off-chars` (the offset's digits, set through CSSOM).
+  **Fitted rows** (0): `bytesPerRow` asks `lib.fitBytesPerRow` for 16, 8 or
+  4, the first whose row fits the pane with its text beside it, computed
+  from the font's `ch` (a canvas measure, once) since styles.css sizes a
+  byte in `ch` (3, 0.8 more after a group, 1 of text) plus the two
+  `--space-5` margins, so the answer can't flip with what is drawn;
+  `fitBytesText` redraws the source when the pane's width changes it
+  (`shownPerRow`), and only then wraps the text if even 4 don't fit. A
+  group as wide as the row is no gap. At 16 a half-width pane cut the hex
+  off and put every row's text under it. Only the viewer's pane: Show
+  Packet Bytes and the packet window keep 16.
 - **List density** (`pcapViewer.listDensity`: compact, normal, comfortable;
   posted as `listDensity` on "ready" and on change, like `coloringStyle`):
   `lib.densityRowHeight` (20/22/26 px) → `setRowHeight` sets

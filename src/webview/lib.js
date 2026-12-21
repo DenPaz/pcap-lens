@@ -77,11 +77,54 @@
       : DENSITY_ROW_HEIGHTS.normal;
   }
 
+  /** How narrow a packet-list column may get when the list is narrow (px). */
+  const COLUMN_MIN_WIDTHS = /** @type {Record<string, number>} */ ({
+    number: 56,
+    time: 80,
+    source: 112,
+    destination: 112,
+    protocol: 64,
+    length: 52,
+  });
+  /** The Info column's room when the others leave it (px), and its least. */
+  const INFO_WIDTH = 240;
+  const INFO_MIN_WIDTH = 120;
+
+  /**
+   * Fit the packet list's columns into `available` px: Info takes what the
+   * others leave, at least INFO_WIDTH; when they don't leave that much, the
+   * columns the user didn't size (`fixed` false) give up their room above
+   * COLUMN_MIN_WIDTHS (custom columns: 60) in proportion, and Info gets what
+   * is left, at least INFO_MIN_WIDTH (the row is then cut on the right).
+   * An editor half a laptop wide pushed Info out of the list.
+   *
+   * @param {{id: string, width: number, fixed: boolean}[]} cols the columns but Info
+   * @param {number} available the list's width
+   * @returns {{widths: number[], info: number}}
+   */
+  function fitColumnWidths(cols, available) {
+    const widths = cols.map((c) => c.width);
+    const used = widths.reduce((a, b) => a + b, 0);
+    const deficit = used + INFO_WIDTH - available;
+    if (!(available > 0) || deficit <= 0) {
+      return { widths, info: INFO_WIDTH };
+    }
+    const slack = cols.map((c) =>
+      c.fixed ? 0 : Math.max(0, c.width - (COLUMN_MIN_WIDTHS[c.id] ?? 60)),
+    );
+    const total = slack.reduce((a, b) => a + b, 0);
+    const share = total > 0 ? Math.min(1, deficit / total) : 0;
+    const fitted = widths.map((w, i) => w - Math.round(slack[i] * share));
+    const rest = available - fitted.reduce((a, b) => a + b, 0);
+    return { widths: fitted, info: Math.max(INFO_MIN_WIDTH, Math.min(INFO_WIDTH, rest)) };
+  }
+
   /**
    * The bytes pane's rows (pcapViewer.bytesPane.*, as settingsModel's
-   * normalizeBytesLayout): bytes per row (4–64, else 16), bytes per group (a
-   * wider gap after each; 0, or a group as wide as the row, = none) and
-   * whether the text goes under the hex when both don't fit.
+   * normalizeBytesLayout): bytes per row (4–64; else 0 = fitted, see
+   * fitBytesPerRow), bytes per group (a wider gap after each; 0, or a group
+   * as wide as the row, = none) and whether the text goes under the hex when
+   * both don't fit.
    *
    * @param {unknown} raw @returns {{perRow: number, group: number, wrap: boolean}}
    */
@@ -90,9 +133,33 @@
     /** @param {unknown} v @param {number} min @param {number} max */
     const int = (v, min, max) =>
       typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : undefined;
-    const perRow = int(o.perRow, 4, 64) ?? 16;
+    const perRow = int(o.perRow, 4, 64) ?? 0;
     const group = int(o.group, 0, 64) ?? 8;
-    return { perRow, group: group >= perRow ? 0 : group, wrap: o.wrap !== false };
+    return { perRow, group: perRow && group >= perRow ? 0 : group, wrap: o.wrap !== false };
+  }
+
+  /**
+   * Bytes per row for a fitted bytes pane (pcapViewer.bytesPane.bytesPerRow
+   * 0): 16, else 8, else 4, the first whose row fits `room` px with its text
+   * beside it (4 when none does; the text may then go under the hex). A row
+   * is, in the pane's monospaced `ch`: the offset, 3 per byte (styles.css's
+   * `.b`: 2.2 + 0.8), 0.8 more after each group but the row's last, and 1
+   * per byte of text; plus `margins` px (the offset's and the text's).
+   * A pane half an editor wide cut the hex of 16 bytes off.
+   *
+   * @param {{room: number, ch: number, offChars: number, group: number, margins: number}} p
+   */
+  function fitBytesPerRow(p) {
+    if (!(p.room > 0) || !(p.ch > 0)) {
+      return 16;
+    }
+    for (const n of [16, 8]) {
+      const gaps = p.group > 0 && p.group < n ? Math.floor((n - 1) / p.group) : 0;
+      if (p.ch * (p.offChars + 4 * n + 0.8 * gaps) + p.margins <= p.room) {
+        return n;
+      }
+    }
+    return 4;
   }
 
   /**
@@ -4617,6 +4684,8 @@
     scrollTopForIndex,
     densityRowHeight,
     bytesLayout,
+    fitColumnWidths,
+    fitBytesPerRow,
     byteGroupEnds,
     sequenceSummary,
     filterSegments,

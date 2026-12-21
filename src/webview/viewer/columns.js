@@ -38,21 +38,41 @@ export function visibleColumns() {
   return lib.layoutColumns(columns(), state.layout);
 }
 
-/** @param {Column} c */
-function columnWidth(c) {
-  return c.id === "info"
-    ? "minmax(200px, 1fr)"
-    : `${state.widths[c.id] ?? DEFAULT_WIDTHS[/** @type {keyof typeof DEFAULT_WIDTHS} */ (c.id)] ?? CUSTOM_WIDTH}px`;
-}
-
+/**
+ * The columns' widths: the user's (dragged or fitted), else the defaults,
+ * shrunk by lib.fitColumnWidths when the list is too narrow for them and
+ * Info; Info takes the rest.
+ */
 export function applyColumnWidths() {
+  const cols = visibleColumns().map((v) => v.column);
+  const others = cols
+    .filter((c) => c.id !== "info")
+    .map((c) => ({
+      id: c.id,
+      width:
+        state.widths[c.id] ??
+        DEFAULT_WIDTHS[/** @type {keyof typeof DEFAULT_WIDTHS} */ (c.id)] ??
+        CUSTOM_WIDTH,
+      fixed: state.widths[c.id] !== undefined,
+    }));
+  const fit = lib.fitColumnWidths(others, el.viewport.clientWidth);
+  const widths = new Map(others.map((c, i) => [c.id, fit.widths[i]]));
   el.list.style.setProperty(
     "--cols",
-    visibleColumns()
-      .map((v) => columnWidth(v.column))
+    cols
+      .map((c) => (c.id === "info" ? `minmax(${fit.info}px, 1fr)` : `${widths.get(c.id)}px`))
       .join(" "),
   );
 }
+
+// A narrower or wider list fits the columns again.
+let listWidth = 0;
+new ResizeObserver(() => {
+  if (el.viewport.clientWidth !== listWidth) {
+    listWidth = el.viewport.clientWidth;
+    applyColumnWidths();
+  }
+}).observe(el.viewport);
 
 export function rebuildColumns() {
   const cols = visibleColumns().map((v) => v.column);

@@ -1881,10 +1881,10 @@
         },
         "pcapViewer.bytesPane.bytesPerRow": {
           "type": "integer",
-          "default": 16,
-          "minimum": 4,
+          "default": 0,
+          "minimum": 0,
           "maximum": 64,
-          "markdownDescription": "How many bytes a row of the packet bytes pane shows."
+          "markdownDescription": "How many bytes a row of the packet bytes pane shows. `0`: 16, or 8 or 4 when the pane is too narrow for 16 beside their text. Other values: 4–64."
         },
         "pcapViewer.bytesPane.groupSize": {
           "type": "integer",
