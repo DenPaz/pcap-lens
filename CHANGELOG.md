@@ -11,10 +11,12 @@ commit) that made it. The format follows
 
 - On a narrow editor the packet list's columns shrink so Info stays readable
   (it was pushed out of a 600 px editor); a column you sized keeps its
-  width.
+  width. [40ae1c8]
 - The bytes pane fits its rows to its width: 16 bytes a row, or 8 or 4 when
   16 and their text don't fit side by side (`bytesPane.bytesPerRow` `0`, the
-  new default; a number keeps that many).
+  new default; a number keeps that many). [40ae1c8]
+
+[40ae1c8]: https://github.com/DenPaz/pcap-lens/commit/40ae1c8
 
 ## 0.40.5 — 2026-12-20
 
