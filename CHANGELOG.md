@@ -7,6 +7,8 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.41.0 — 2026-12-21
+
 ### Changed
 
 - On a narrow editor the packet list's columns shrink so Info stays readable
