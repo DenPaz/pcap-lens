@@ -3648,7 +3648,11 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
   SVGs from trusted badge services): the Marketplace version and installs
   from vsmarketplacebadges.dev (shields.io retired its Visual Studio
   Marketplace badges in 2026: they read "retired badge"), Open VSX version
-  and downloads and CI on `main` from img.shields.io; the README's
+  and downloads from img.shields.io, and CI on `main` as GitHub's own
+  workflow badge (`…/actions/workflows/ci.yml/badge.svg`, which vsce's
+  `isGitHubBadge` allows: shields.io's GitHub badge depends on its pool of
+  GitHub tokens and showed as a broken image on the Marketplace page after
+  the 0.40.5 release, while loading fine minutes later); the README's
   hero is `demo.gif`, recorded by `scripts/screenshots.js` (`recordDemo`:
   PNG frames → `encodeGif` with the dev dependencies `pngjs` and `gifenc`,
   one palette, unchanged pixels transparent, ~350 KB); README images are relative (vsce

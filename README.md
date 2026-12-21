@@ -4,7 +4,7 @@
 [![Installs](https://vsmarketplacebadges.dev/installs-short/denpaz.pcap-viewer.svg?label=installs)](https://marketplace.visualstudio.com/items?itemName=denpaz.pcap-viewer)
 [![Open VSX](https://img.shields.io/open-vsx/v/denpaz/pcap-viewer?label=Open%20VSX)](https://open-vsx.org/extension/denpaz/pcap-viewer)
 [![Open VSX downloads](https://img.shields.io/open-vsx/dt/denpaz/pcap-viewer?label=downloads)](https://open-vsx.org/extension/denpaz/pcap-viewer)
-[![CI](https://img.shields.io/github/actions/workflow/status/DenPaz/pcap-lens/ci.yml?branch=main&label=CI)](https://github.com/DenPaz/pcap-lens/actions/workflows/ci.yml?query=branch%3Amain)
+[![CI](https://github.com/DenPaz/pcap-lens/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DenPaz/pcap-lens/actions/workflows/ci.yml?query=branch%3Amain)
 
 A Wireshark-like viewer for `.pcap` / `.pcapng` captures inside VS Code:
 packet list, protocol tree, hex view, filters, statistics, streams, VoIP,
