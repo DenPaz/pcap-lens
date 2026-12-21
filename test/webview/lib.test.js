@@ -1680,14 +1680,73 @@ suite("webview lib: coloring", () => {
     );
   });
 
+  test("fitColumnWidths: Info keeps room in a narrow list", () => {
+    const cols = [
+      { id: "number", width: 70, fixed: false },
+      { id: "time", width: 100, fixed: false },
+      { id: "source", width: 150, fixed: false },
+      { id: "destination", width: 150, fixed: false },
+      { id: "protocol", width: 80, fixed: false },
+      { id: "length", width: 64, fixed: false },
+    ];
+    // Wide enough: the widths as they are, Info takes the rest.
+    assert.deepEqual(lib.fitColumnWidths(cols, 1200), {
+      widths: [70, 100, 150, 150, 80, 64],
+      info: 240,
+    });
+    // 800 px: the columns give up room in proportion, Info gets 240.
+    const narrow = lib.fitColumnWidths(cols, 800);
+    assert.equal(narrow.info, 240);
+    assert.ok(narrow.widths.reduce((a, b) => a + b, 0) + 240 <= 801, `${narrow.widths}`);
+    assert.ok(narrow.widths[2] < 150 && narrow.widths[2] > 112, `source ${narrow.widths[2]}`);
+    // 500 px: every column at its least, Info what is left but at least 120.
+    assert.deepEqual(lib.fitColumnWidths(cols, 500), {
+      widths: [56, 80, 112, 112, 64, 52],
+      info: 120,
+    });
+    // A column the user sized keeps its width; the others give up more.
+    const sized = lib.fitColumnWidths(
+      cols.map((c) => (c.id === "source" ? { ...c, fixed: true } : c)),
+      800,
+    );
+    assert.equal(sized.widths[2], 150);
+    assert.ok(sized.widths[3] < narrow.widths[3], "destination shrinks more");
+    // Custom columns shrink to 60; no width known yet (0): as they are.
+    assert.deepEqual(lib.fitColumnWidths([{ id: "custom:x", width: 120, fixed: false }], 250), {
+      widths: [60],
+      info: 190,
+    });
+    assert.deepEqual(lib.fitColumnWidths(cols, 0).widths, [70, 100, 150, 150, 80, 64]);
+    // Info hidden: no room kept for it. 700 px holds the six columns (614 px)
+    // as they are; 500 px shrinks them to fit, not 240 px further.
+    assert.deepEqual(lib.fitColumnWidths(cols, 700, false), {
+      widths: [70, 100, 150, 150, 80, 64],
+      info: 0,
+    });
+    const noInfo = lib.fitColumnWidths(cols, 500, false);
+    assert.equal(noInfo.info, 0);
+    const sum = noInfo.widths.reduce((a, b) => a + b, 0);
+    assert.ok(sum <= 501 && sum >= 499, `${noInfo.widths} = ${sum}`);
+  });
+
   test("bytesLayout and byteGroupEnds: the bytes pane's rows", () => {
-    assert.deepEqual(lib.bytesLayout(undefined), { perRow: 16, group: 8, wrap: true });
+    assert.deepEqual(lib.bytesLayout(undefined), { perRow: 0, group: 8, wrap: true });
+    assert.deepEqual(lib.bytesLayout({ perRow: 0, group: 16 }), {
+      perRow: 0,
+      group: 16,
+      wrap: true,
+    });
     assert.deepEqual(lib.bytesLayout({ perRow: 8, group: 4, wrap: false }), {
       perRow: 8,
       group: 4,
       wrap: false,
     });
     assert.deepEqual(lib.bytesLayout({ perRow: 100, group: 16 }), {
+      perRow: 0,
+      group: 16,
+      wrap: true,
+    });
+    assert.deepEqual(lib.bytesLayout({ perRow: 16, group: 16 }), {
       perRow: 16,
       group: 0,
       wrap: true,
@@ -1700,6 +1759,24 @@ suite("webview lib: coloring", () => {
     assert.deepEqual(gaps({ perRow: 16, group: 4 }), [3, 7, 11]);
     assert.deepEqual(gaps({ perRow: 10, group: 4 }), [3, 7]);
     assert.deepEqual(gaps({ perRow: 16, group: 0 }), []);
+  });
+
+  test("fitBytesPerRow: 16, 8 or 4 bytes a row beside their text", () => {
+    // 7 px a character, 4-digit offsets, a gap after 8, 24 px of margins:
+    // 16 bytes need 7 × (4 + 64 + 0.8) + 24 = 505.6 px, 8 need 276 px.
+    const fit = (room, group = 8) =>
+      lib.fitBytesPerRow({ room, ch: 7, offChars: 4, group, margins: 24 });
+    assert.equal(fit(506), 16);
+    assert.equal(fit(505), 8);
+    assert.equal(fit(276), 8);
+    assert.equal(fit(275), 4);
+    assert.equal(fit(100), 4);
+    // No groups: no gap to count; groups of 4 add three gaps to 16 bytes.
+    assert.equal(fit(500, 0), 16);
+    assert.equal(fit(506, 4), 8);
+    // Not laid out (a hidden pane): 16.
+    assert.equal(fit(0), 16);
+    assert.equal(lib.fitBytesPerRow({ room: 300, ch: 0, offChars: 4, group: 8, margins: 24 }), 16);
   });
 
   test("paneLayout and splitterOrientations: where the panes go", () => {

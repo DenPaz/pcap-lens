@@ -2899,6 +2899,34 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
       await page.waitForFunction(
         () => !document.getElementById("bytes-view")?.classList.contains("wrap-text"),
       );
+      // Fitted (0, the default): 16 bytes beside their text where they fit,
+      // 8 or 4 in a narrower pane, still beside; 16 again when it widens.
+      await post({ type: "bytesLayout", layout: { perRow: 0, group: 8, wrap: true } });
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll("#bytes-view .hex-row:first-child .b[data-i]").length === 16,
+      );
+      await page.setViewportSize({ width: 700, height: 800 });
+      await page.waitForFunction(
+        () => document.querySelectorAll("#bytes-view .hex-row:first-child .b[data-i]").length < 16,
+      );
+      const narrow = await firstRow();
+      assert.ok([4, 8].includes(narrow.bytes), `${narrow.bytes} bytes a row`);
+      assert.equal(narrow.under, false);
+      assert.equal(narrow.wrapped, false);
+      assert.deepEqual(narrow.gaps, []); // (a group of 8 is a whole row or wider)
+      const fits = await page.$eval("#bytes-view", (v) => v.scrollWidth <= v.clientWidth);
+      assert.ok(fits, "no sideways scrolling");
+      // A byte still finds its field in the fitted rows.
+      await page.click("#bytes-view .b[data-i='12']");
+      await page.waitForFunction(() =>
+        /Type/.test(document.querySelector("#detail-tree .node-row.selected")?.textContent ?? ""),
+      );
+      await page.setViewportSize({ width: 2400, height: 800 });
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll("#bytes-view .hex-row:first-child .b[data-i]").length === 16,
+      );
     } finally {
       await page.setViewportSize({ width: 1200, height: 800 });
       await post({ type: "bytesLayout", layout: { perRow: 16, group: 8, wrap: true } });
@@ -2906,6 +2934,82 @@ maybe("webview end-to-end (Chromium + real backend)", function () {
         () =>
           document.querySelectorAll("#bytes-view .hex-row:first-child .b[data-i]").length === 16,
       );
+    }
+  });
+
+  test("packet list: a narrow editor shrinks the columns, Info keeps room", async () => {
+    await cleanView();
+    /** The header cells' widths by column id, and the list's width. */
+    const widths = () =>
+      page.evaluate(() => ({
+        list: document.getElementById("list-viewport")?.clientWidth ?? 0,
+        cols: Object.fromEntries(
+          [...document.querySelectorAll("#list-header > div")].map((c) => [
+            /** @type {HTMLElement} */ (c).dataset.id,
+            c.getBoundingClientRect().width,
+          ]),
+        ),
+      }));
+    try {
+      const wide = await widths();
+      assert.equal(wide.cols.source, 150);
+      assert.ok(wide.cols.info > 240, `info ${wide.cols.info}px`);
+      await page.setViewportSize({ width: 800, height: 800 });
+      await page.waitForFunction(
+        () =>
+          (document.querySelector("#list-header > div[data-id='source']")?.getBoundingClientRect()
+            .width ?? 150) < 150,
+      );
+      const narrow = await widths();
+      assert.ok(narrow.cols.info >= 235, `info ${narrow.cols.info}px at 800 px`);
+      assert.ok(narrow.cols.source >= 112, `source ${narrow.cols.source}px`);
+      // The rows' cells line up with the header's.
+      const aligned = await page.evaluate(() => {
+        const head = document.querySelector("#list-header > div[data-id='info']");
+        const rows = [...document.querySelectorAll("#list-rows .list-row")];
+        const pos = [...(head?.parentElement?.children ?? [])].indexOf(head);
+        const cell = rows[0]?.children[pos];
+        return Math.abs(
+          (head?.getBoundingClientRect().left ?? 0) - (cell?.getBoundingClientRect().left ?? -99),
+        );
+      });
+      assert.ok(aligned < 1, `info ${aligned}px off its header`);
+      // Info hidden: no room is kept for it, so the columns that fit keep
+      // their widths (Codex review of the 0.41.0 PR).
+      await page.click("#list-header > div[data-id='info']", { button: "right" });
+      await pickMenu("Hide “Info”");
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector("#list-header > div[data-id='destination']")
+            ?.getBoundingClientRect().width === 150,
+      );
+      await page.click("#list-header > div[data-id='source']", { button: "right" });
+      await pickMenu("Columns");
+      await page.waitForSelector("#context-menu-1 .item.checkable");
+      await pickMenu("Info");
+      await page.waitForSelector("#list-header > div[data-id='info']");
+      // A column the user sized (here: fitted to its contents) keeps its width.
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await page.dblclick("#list-header > div[data-id='source'] .resize-handle");
+      await page.waitForFunction(
+        () =>
+          (document.querySelector("#list-header > div[data-id='source']")?.getBoundingClientRect()
+            .width ?? 150) !== 150,
+      );
+      const sized = (await widths()).cols.source;
+      await page.setViewportSize({ width: 800, height: 800 });
+      await page.waitForFunction(
+        () =>
+          (document
+            .querySelector("#list-header > div[data-id='destination']")
+            ?.getBoundingClientRect().width ?? 150) < 150,
+      );
+      assert.equal((await widths()).cols.source, sized);
+    } finally {
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await page.click("#list-header > div[data-id='source']", { button: "right" });
+      await pickMenu("Reset Column Widths");
     }
   });
 

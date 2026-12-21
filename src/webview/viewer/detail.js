@@ -690,6 +690,49 @@ let hex = null;
 
 /** A row's width with the text beside the hex (0 = not measured since the last render). */
 let bytesWidth = 0;
+/** The bytes a row of the source shown holds, and its offsets' digits. */
+let shownPerRow = 16;
+let shownOffChars = 4;
+
+/** The pane's room for a row, inside its padding (0 while hidden). */
+function bytesRoom() {
+  const view = el.bytesView;
+  const style = getComputedStyle(view);
+  return view.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+}
+
+/** The pane's monospaced `ch` in px (measured once). */
+let bytesCh = 0;
+function bytesChWidth() {
+  if (!bytesCh) {
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (ctx) {
+      ctx.font = getComputedStyle(el.bytesView).font;
+      bytesCh = ctx.measureText("0").width;
+    }
+  }
+  return bytesCh;
+}
+
+/**
+ * Bytes per row: the setting's, else (0) as many as fit beside their text
+ * (lib.fitBytesPerRow). @param {number} offChars the offsets' digits
+ */
+function bytesPerRow(offChars) {
+  const layout = state.bytesLayout;
+  if (layout.perRow) {
+    return layout.perRow;
+  }
+  // (the offset's and the text's margins: styles.css's --space-5 each)
+  const space = parseFloat(getComputedStyle(el.bytesView).getPropertyValue("--space-5")) || 12;
+  return lib.fitBytesPerRow({
+    room: bytesRoom(),
+    ch: bytesChWidth(),
+    offChars,
+    group: layout.group,
+    margins: 2 * space,
+  });
+}
 
 /**
  * Put the text column under the hex when the pane is too narrow for both
@@ -699,6 +742,13 @@ let bytesWidth = 0;
  */
 function fitBytesText() {
   const view = el.bytesView;
+  if (hex && bytesPerRow(shownOffChars) !== shownPerRow) {
+    // A fitted row: the pane's new width takes another number of bytes.
+    const src = hex.src;
+    hex = null; // (showSource keeps a source that is already shown)
+    showSource(src);
+    return;
+  }
   const row = /** @type {HTMLElement | null} */ (view.querySelector(".hex-row"));
   if (!state.bytesLayout.wrap || !row) {
     view.classList.remove("wrap-text");
@@ -708,8 +758,7 @@ function fitBytesText() {
     view.classList.remove("wrap-text");
     bytesWidth = row.getBoundingClientRect().width;
   }
-  const style = getComputedStyle(view);
-  const room = view.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const room = bytesRoom();
   view.classList.toggle("wrap-text", room > 0 && bytesWidth > room);
 }
 
@@ -771,8 +820,14 @@ function showSource(src) {
   /** @type {HTMLElement[]} */
   const asciiEls = [];
   const frag = document.createDocumentFragment();
-  const layout = state.bytesLayout;
-  const perRow = layout.perRow;
+  const offChars = lib.formatOffset(0, data.length).length;
+  const perRow = bytesPerRow(offChars);
+  shownPerRow = perRow;
+  shownOffChars = offChars;
+  const layout = {
+    perRow,
+    group: state.bytesLayout.group >= perRow ? 0 : state.bytesLayout.group,
+  };
   /** @param {number} col */
   const byteClass = (col) => "b" + (lib.byteGroupEnds(col, layout) ? " gap" : "");
   for (let off = 0; off < data.length; off += perRow) {
@@ -811,7 +866,7 @@ function showSource(src) {
     row.append(bytesPart, ascii);
     frag.append(row);
   }
-  el.bytesView.style.setProperty("--off-chars", String(lib.formatOffset(0, data.length).length));
+  el.bytesView.style.setProperty("--off-chars", String(offChars));
   el.bytesView.replaceChildren(frag);
   bytesWidth = 0;
   fitBytesText();

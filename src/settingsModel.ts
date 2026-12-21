@@ -373,9 +373,11 @@ export function normalizePaneLayout(raw: unknown): PaneLayout {
 }
 
 /**
- * The bytes pane's rows (pcapViewer.bytesPane.*): bytes per row, bytes per
- * group (a wider gap after each; 0 = none) and whether the text column goes
- * under the hex when the pane is too narrow for both (adapted from Crumbs).
+ * The bytes pane's rows (pcapViewer.bytesPane.*): bytes per row (0 = as many
+ * of 16, 8 or 4 as fit beside their text, the webview's lib.fitBytesPerRow),
+ * bytes per group (a wider gap after each; 0 = none) and whether the text
+ * column goes under the hex when the pane is too narrow for both (adapted
+ * from Crumbs).
  */
 export interface BytesLayout {
   perRow: number;
@@ -383,7 +385,7 @@ export interface BytesLayout {
   wrap: boolean;
 }
 
-export const DEFAULT_BYTES_LAYOUT: BytesLayout = { perRow: 16, group: 8, wrap: true };
+export const DEFAULT_BYTES_LAYOUT: BytesLayout = { perRow: 0, group: 8, wrap: true };
 export const MIN_BYTES_PER_ROW = 4;
 export const MAX_BYTES_PER_ROW = 64;
 
@@ -395,10 +397,13 @@ export function normalizeBytesLayout(raw: {
   const int = (v: unknown, min: number, max: number) =>
     typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : undefined;
   const perRow =
-    int(raw.perRow, MIN_BYTES_PER_ROW, MAX_BYTES_PER_ROW) ?? DEFAULT_BYTES_LAYOUT.perRow;
-  // A group as wide as the row (or wider) is no group: 0.
+    raw.perRow === 0
+      ? 0
+      : (int(raw.perRow, MIN_BYTES_PER_ROW, MAX_BYTES_PER_ROW) ?? DEFAULT_BYTES_LAYOUT.perRow);
+  // A group as wide as the row (or wider) is no group: 0 (a fitted row: the
+  // webview decides once it knows the row).
   const group = int(raw.group, 0, MAX_BYTES_PER_ROW) ?? DEFAULT_BYTES_LAYOUT.group;
-  return { perRow, group: group >= perRow ? 0 : group, wrap: raw.wrap !== false };
+  return { perRow, group: perRow && group >= perRow ? 0 : group, wrap: raw.wrap !== false };
 }
 
 /** Where analysis panels open (pcapViewer.panelPlacement): beside the capture or below it. */

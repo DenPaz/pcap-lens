@@ -55,11 +55,15 @@ Wireshark colors are drawn as a tint or a stripe
 - The protocol tree and the bytes highlight each other: select a field to
   see its bytes, click a byte to find its field. Reassembled, decrypted and
   decompressed data get their own byte tabs.
-- The bytes pane shows 16 bytes a row with a wider gap after 8;
-  `pcapViewer.bytesPane.bytesPerRow` (4–64) and `bytesPane.groupSize` (`0`:
-  no gaps) change that. When the pane is too narrow for the hex and its text
-  side by side, the text goes under the hex (`bytesPane.wrapText`: off keeps
-  them side by side, scrolling sideways).
+- The bytes pane shows 16 bytes a row with a wider gap after 8, or 8 or 4
+  when the pane is too narrow for 16 beside their text;
+  `pcapViewer.bytesPane.bytesPerRow` (4–64; `0`, the default, fits the
+  pane) and `bytesPane.groupSize` (`0`: no gaps) change that. When the pane
+  is too narrow for the hex and its text side by side, the text goes under
+  the hex (`bytesPane.wrapText`: off keeps them side by side, scrolling
+  sideways).
+- On a narrow editor the packet list's columns give up room so Info stays
+  readable; a column you sized keeps its width.
 - Right-click a field to apply or prepare it as a filter, colorize with it,
   add it as a column, copy it, open its protocol's preferences or disable
   the protocol.

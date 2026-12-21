@@ -1027,7 +1027,15 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   rendered by one panel (`src/webview/stats.js`). The title, toolbars and
   status stay in view (`#app.fixed-head`) and the chart, map and table
   scroll in `.results`, sideways too (a wide table such as TLS Servers
-  scrolled the buttons away with the page); `.panel-busy` (base.css's
+  scrolled the buttons away with the page); scrolled sideways
+  (`.results.scrolled-x`, toggled on its scroll) the table's first column
+  stays put (`position: sticky`, a divider), so a row is still known in a
+  narrow panel: only then, since the pinned cell paints its row's
+  background itself (`--row-bg` over an opaque `--pin-base`, with
+  fallbacks: an undefined theme colour dropped the whole background) and
+  redraws the row's selection ring, which it covers; Capture File
+  Properties' values break anywhere (`td.break-anywhere`: a SHA256 or a
+  long path ran off a 700 px panel); `.panel-busy` (base.css's
   `.progress-bar`, fixed along the top) slides while a query runs and fills
   when the pass reports progress (StatsPanel forwards `onProgress` as
   `progress {id, fraction}`; "Running tshark… 42%"). `#stats-stop` (beside
@@ -3078,8 +3086,10 @@ mtime_ns)`), merged by key, plus `sources` rows (`error` when tshark
   before it keep it before the same capture); `missing` captures unchecked; loading
   clears the preset choice, else the preset overwrote the setup's
   destinations); then a
-  table of the recorded targets (checkbox, counts, retransmissions and gaps
-  as notes) with an IP and a port input per row, filled from the
+  table of the recorded targets (checkbox, the target, its destination IP
+  and port inputs, then protocol, counts, Sent, Received and Result with
+  retransmissions and gaps as notes: the inputs came after the counts and
+  were off a 700 px panel's edge), filled from the
   destination used last for that key (globalState
   `pcapViewer.replay.destinations`, `rememberDestinations`, 200), else
   127.0.0.1 and the recorded port; _Same IP for All_; Packets (all, or the
@@ -3648,7 +3658,11 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
   SVGs from trusted badge services): the Marketplace version and installs
   from vsmarketplacebadges.dev (shields.io retired its Visual Studio
   Marketplace badges in 2026: they read "retired badge"), Open VSX version
-  and downloads and CI on `main` from img.shields.io; the README's
+  and downloads from img.shields.io, and CI on `main` as GitHub's own
+  workflow badge (`…/actions/workflows/ci.yml/badge.svg`, which vsce's
+  `isGitHubBadge` allows: shields.io's GitHub badge depends on its pool of
+  GitHub tokens and showed as a broken image on the Marketplace page after
+  the 0.40.5 release, while loading fine minutes later); the README's
   hero is `demo.gif`, recorded by `scripts/screenshots.js` (`recordDemo`:
   PNG frames → `encodeGif` with the dev dependencies `pngjs` and `gifenc`,
   one palette, unchanged pixels transparent, ~350 KB); README images are relative (vsce
@@ -3824,6 +3838,17 @@ error}` (smoke test: refused, then the folder, then automatic). _PCAP: Open
     the column like a spreadsheet (`fitColumnToContents`: the title and the
     drawn rows' cells measured on a canvas, 40–800 px; also the header
     menu's _Resize to Contents_). Info has no handle: it takes the rest.
+    **Narrow lists** (`lib.fitColumnWidths`, `applyColumnWidths`, rerun by a
+    ResizeObserver on `#list-viewport` when its width changes): Info gets at
+    least `INFO_WIDTH` (240 px); when the others leave less, the columns the
+    user didn't size (no `state.widths` entry) give up their room above
+    `COLUMN_MIN_WIDTHS` (custom: 60) in proportion, and Info gets what is
+    left, at least 120. Every track is in px but Info's `minmax(N px, 1fr)`,
+    so the header (10 px narrower, for the scrollbar) and the rows line up.
+    Before (2026-12), the fixed widths pushed Info out of a 600 px editor:
+    the list doesn't scroll sideways. With Info hidden nothing is kept for
+    it (`fitColumnWidths(…, info)`): the columns shrink only when they don't
+    fit (Codex review of the 0.41.0 PR: a hidden Info still took 240 px).
 - **Commands menu** (☰ `#filter-menu` after `#filter-field`; `commandMenu.ts`,
   `main.js` `commandsMenu`): the list is built from package.json
   (`context.extension.packageJSON`: `contributes.commands` plus the first
@@ -3949,7 +3974,8 @@ action (null = disabled), checked, children, title}` and `"-"`
   Reset Pane Sizes; picking posts `setPaneLayout`, the host writes the
   settings (`updateSetting`) and every viewer gets them back. The webview
   state keeps the last layout, so a reload doesn't flash the default.
-  **Bytes pane rows** (`pcapViewer.bytesPane.bytesPerRow` 4–64,
+  **Bytes pane rows** (`pcapViewer.bytesPane.bytesPerRow` 4–64, or 0,
+  the default since 2026-12: fitted,
   `groupSize` (0 = no gaps; a group as wide as the row is none),
   `wrapText`; `normalizeBytesLayout` / `lib.bytesLayout`, posted as
   `bytesLayout {layout}` like `listDensity`; adapted from Crumbs, 2026-12):
@@ -3959,8 +3985,17 @@ action (null = disabled), checked, children, title}` and `"-"`
   `ResizeObserver`) measures one row once per draw with the text beside
   (rows are `width: max-content`), then sets `#bytes-view.wrap-text` when
   that is wider than the pane: the text becomes a block under the bytes,
-  indented by `--off-chars` (the offset's digits, set through CSSOM). Only
-  the viewer's pane: Show Packet Bytes and the packet window keep 16.
+  indented by `--off-chars` (the offset's digits, set through CSSOM).
+  **Fitted rows** (0): `bytesPerRow` asks `lib.fitBytesPerRow` for 16, 8 or
+  4, the first whose row fits the pane with its text beside it, computed
+  from the font's `ch` (a canvas measure, once) since styles.css sizes a
+  byte in `ch` (3, 0.8 more after a group, 1 of text) plus the two
+  `--space-5` margins, so the answer can't flip with what is drawn;
+  `fitBytesText` redraws the source when the pane's width changes it
+  (`shownPerRow`), and only then wraps the text if even 4 don't fit. A
+  group as wide as the row is no gap. At 16 a half-width pane cut the hex
+  off and put every row's text under it. Only the viewer's pane: Show
+  Packet Bytes and the packet window keep 16.
 - **List density** (`pcapViewer.listDensity`: compact, normal, comfortable;
   posted as `listDensity` on "ready" and on change, like `coloringStyle`):
   `lib.densityRowHeight` (20/22/26 px) → `setRowHeight` sets

@@ -1173,6 +1173,10 @@
         if (WRAPPED[t.kind]?.includes(col.id)) {
           td.classList.add("wrap");
         }
+        if (t.kind === "properties" && col.id === "value") {
+          // A path or a hash breaks anywhere rather than run off the panel.
+          td.classList.add("wrap", "break-anywhere");
+        }
         tr.append(td);
       });
       if (activity) {
@@ -1452,6 +1456,13 @@
   }
 
   results.addEventListener("scroll", () => requestAnimationFrame(drawWindow), { passive: true });
+  // Scrolled sideways, the table's first column stays put (panel.css
+  // .scrolled-x), so a row is still known by its first cell.
+  results.addEventListener(
+    "scroll",
+    () => results.classList.toggle("scrolled-x", results.scrollLeft > 0),
+    { passive: true },
+  );
   for (const event of ["scroll", "resize"]) {
     window.addEventListener(event, () => requestAnimationFrame(drawWindow), { passive: true });
   }

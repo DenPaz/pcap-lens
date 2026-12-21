@@ -7,6 +7,25 @@ commit) that made it. The format follows
 
 ## Unreleased
 
+## 0.41.0 — 2026-12-21
+
+### Changed
+
+- On a narrow editor the packet list's columns shrink so Info stays readable
+  (it was pushed out of a 600 px editor); a column you sized keeps its
+  width. [40ae1c8]
+- The bytes pane fits its rows to its width: 16 bytes a row, or 8 or 4 when
+  16 and their text don't fit side by side (`bytesPane.bytesPerRow` `0`, the
+  new default; a number keeps that many). [40ae1c8]
+- In a narrow panel, a statistics table scrolled sideways keeps its first
+  column in view, Capture File Properties wraps long values (a path, a
+  SHA256) instead of cutting them, and Replay's destination IP and port
+  come right after each recorded target instead of after its counts.
+  [6a8ff5b]
+
+[40ae1c8]: https://github.com/DenPaz/pcap-lens/commit/40ae1c8
+[6a8ff5b]: https://github.com/DenPaz/pcap-lens/commit/6a8ff5b
+
 ## 0.40.5 — 2026-12-20
 
 0.40.4 was never published: its tag was pushed before the release PR was
