@@ -19,8 +19,10 @@ commit) that made it. The format follows
   column in view, Capture File Properties wraps long values (a path, a
   SHA256) instead of cutting them, and Replay's destination IP and port
   come right after each recorded target instead of after its counts.
+  [6a8ff5b]
 
 [40ae1c8]: https://github.com/DenPaz/pcap-lens/commit/40ae1c8
+[6a8ff5b]: https://github.com/DenPaz/pcap-lens/commit/6a8ff5b
 
 ## 0.40.5 — 2026-12-20
 
