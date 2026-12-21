@@ -741,15 +741,17 @@
       updateActions();
       return;
     }
+    // The destination right after the recorded target: what you fill in stays
+    // in view in a narrow panel (it was off to the right at 700 px).
     const columns = [
       ["Replay", ""],
       ["Recorded target", ""],
+      ["Destination IP", ""],
+      ["Port", ""],
       ["Protocol", ""],
       ["Connections", "num"],
       ["Packets", "num"],
       ["Bytes", "num"],
-      ["Destination IP", ""],
-      ["Port", ""],
       ["Sent", "num"],
       ["Received", "num"],
       ["Result", ""],
@@ -808,14 +810,14 @@
                 h("span", { class: "replay-dim" }, [` (${t.recordedIn})`]),
               ])
             : h("td", {}, [t.key]),
+          h("td", {}, [ip]),
+          h("td", {}, [port]),
           h("td", {}, [t.protocol]),
           h("td", { class: "num" }, [t.connections.toLocaleString()]),
           packets,
           h("td", { class: "num", title: `${t.bytes.toLocaleString()} bytes` }, [
             lib.formatBytes(t.bytes),
           ]),
-          h("td", {}, [ip]),
-          h("td", {}, [port]),
           sent,
           received,
           result,

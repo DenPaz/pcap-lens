@@ -791,6 +791,57 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
     const props = Object.fromEntries((await rows(page)).map((r) => [r[0], r[1]]));
     assert.equal(props["Number of packets"], "26");
     assert.equal(await page.$("input[type=checkbox]"), null); // no filter limit for file properties
+    // In a narrow panel a long value (the path, the SHA256) wraps: nothing is
+    // cut off or needs scrolling sideways.
+    await page.setViewportSize({ width: 480, height: 800 });
+    const fits = await page.evaluate(() => {
+      const results = /** @type {HTMLElement} */ (document.querySelector(".results"));
+      const cells = [...document.querySelectorAll("table.stats tbody td")];
+      return {
+        results: results.scrollWidth <= results.clientWidth,
+        cells: cells.every((td) => td.scrollWidth <= td.clientWidth),
+      };
+    });
+    assert.deepEqual(fits, { results: true, cells: true });
+  });
+
+  test("a wide table scrolled sideways keeps its first column in view", async () => {
+    const { page } = await openStats("conversations");
+    await page.waitForSelector("table.stats tbody tr");
+    await page.setViewportSize({ width: 420, height: 800 });
+    await page.click("table.stats tbody tr >> nth=0");
+    /** Where the first two cells of the selected row are, and the results' left edge. */
+    const place = () =>
+      page.evaluate(() => {
+        const results = /** @type {HTMLElement} */ (document.querySelector(".results"));
+        const [a, b] = document.querySelectorAll("table.stats tbody tr.selected td");
+        return {
+          edge: results.getBoundingClientRect().left,
+          first: a.getBoundingClientRect().left,
+          second: b.getBoundingClientRect().left,
+          scrolled: results.classList.contains("scrolled-x"),
+          // the pinned cell is opaque: nothing scrolls through it
+          background: getComputedStyle(a).backgroundImage,
+        };
+      });
+    const before = await place();
+    assert.equal(before.scrolled, false);
+    await page.$eval(".results", (r) => {
+      r.scrollLeft = 150;
+    });
+    await page.waitForFunction(() =>
+      document.querySelector(".results")?.classList.contains("scrolled-x"),
+    );
+    const after = await place();
+    assert.ok(Math.abs(after.first - after.edge) < 1, `first cell at ${after.first}`);
+    assert.ok(after.second < before.second - 100, "the other cells scrolled");
+    assert.match(after.background, /linear-gradient/);
+    await page.$eval(".results", (r) => {
+      r.scrollLeft = 0;
+    });
+    await page.waitForFunction(
+      () => !document.querySelector(".results")?.classList.contains("scrolled-x"),
+    );
   });
 
   test("HTTP statistics: a tree in its own order, report switch, row filters", async () => {
@@ -3325,7 +3376,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       assert.equal(await page.textContent("#replay-more-count"), "");
       const all = await rows(page);
       assert.deepEqual(
-        all.map((r) => [r[1], r[2], r[3], r[4]]),
+        all.map((r) => [r[1], r[4], r[5], r[6]]), // (2 and 3: the destination)
         [
           [DNS, "DNS", "1", "1"],
           [HI2, "TCP", "3", "6"],
@@ -3437,6 +3488,13 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       await page.click("button:has-text('Allow Public Destinations…')");
       await expectLast(log, { type: "openSetting" });
 
+      // In a panel 700 px wide the destination inputs are in view, right
+      // after the recorded target (they were past the counts, off the edge).
+      await page.setViewportSize({ width: 700, height: 800 });
+      const inView = await page.$eval(port3, (el) => el.getBoundingClientRect().right);
+      assert.ok(inView <= 700, `port input ends at ${inView}px`);
+      await page.setViewportSize({ width: 1200, height: 800 });
+
       // Real time, many loops: Stop ends it with a summary.
       await page.fill(`tr[data-key="${HI3}"] .replay-ip`, "127.0.0.1");
       await page.fill(port3, String(hi3.port));
@@ -3466,7 +3524,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       await page.click("#replay-add-captures");
       await page.waitForFunction(
         () =>
-          document.querySelector(`table.replay tbody tr td:nth-child(4)`)?.textContent === "2" &&
+          document.querySelector(`table.replay tbody tr td:nth-child(6)`)?.textContent === "2" &&
           /4 targets/.test(document.querySelector(".replay-capture-list")?.textContent ?? ""),
       );
       const captureRows = () =>
@@ -3480,13 +3538,13 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       assert.match((await captureRows())[1][1], /^4 targets · 15 packets · 0:00$/);
       assert.equal(await page.textContent("#replay-more-count"), " (1 added, 1 plays)");
       assert.deepEqual(await axeViolations(page), [], "the section open, its list filled");
-      assert.equal((await rows(page)).find((r) => r[1] === HI2)?.[3], "6");
+      assert.equal((await rows(page)).find((r) => r[1] === HI2)?.[5], "6");
       // A target only later.pcap records (the open capture limited to TCP):
       // its frame numbers aren't the viewer's, so there is no Go to Packet.
       const protocolIs = (key, name) =>
         page.waitForFunction(
           ([k, n]) =>
-            document.querySelector(`tr[data-key="${k}"] td:nth-child(3)`)?.textContent === n,
+            document.querySelector(`tr[data-key="${k}"] td:nth-child(5)`)?.textContent === n,
           [key, name],
         );
       await page.selectOption("#replay-scope", "filter");
@@ -3562,7 +3620,7 @@ maybe("statistics and follow panels (Chromium + real backend)", function () {
       const laterRow = page.locator(".replay-capture-list tbody tr", { hasText: "later.pcap" });
       await laterRow.locator("input[type=checkbox]").click();
       await page.waitForFunction(
-        () => document.querySelector(`table.replay tbody tr td:nth-child(4)`)?.textContent === "1",
+        () => document.querySelector(`table.replay tbody tr td:nth-child(6)`)?.textContent === "1",
       );
       await page.click("#replay-save-setup");
       const setup = (await lastOfType(log, "saveSetup")).setup;

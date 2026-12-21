@@ -15,6 +15,10 @@ commit) that made it. The format follows
 - The bytes pane fits its rows to its width: 16 bytes a row, or 8 or 4 when
   16 and their text don't fit side by side (`bytesPane.bytesPerRow` `0`, the
   new default; a number keeps that many). [40ae1c8]
+- In a narrow panel, a statistics table scrolled sideways keeps its first
+  column in view, Capture File Properties wraps long values (a path, a
+  SHA256) instead of cutting them, and Replay's destination IP and port
+  come right after each recorded target instead of after its counts.
 
 [40ae1c8]: https://github.com/DenPaz/pcap-lens/commit/40ae1c8
 

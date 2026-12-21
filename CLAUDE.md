@@ -1027,7 +1027,15 @@ substream)` (`… and http2.streamid eq N`). Views: the text ones
   rendered by one panel (`src/webview/stats.js`). The title, toolbars and
   status stay in view (`#app.fixed-head`) and the chart, map and table
   scroll in `.results`, sideways too (a wide table such as TLS Servers
-  scrolled the buttons away with the page); `.panel-busy` (base.css's
+  scrolled the buttons away with the page); scrolled sideways
+  (`.results.scrolled-x`, toggled on its scroll) the table's first column
+  stays put (`position: sticky`, a divider), so a row is still known in a
+  narrow panel: only then, since the pinned cell paints its row's
+  background itself (`--row-bg` over an opaque `--pin-base`, with
+  fallbacks: an undefined theme colour dropped the whole background) and
+  redraws the row's selection ring, which it covers; Capture File
+  Properties' values break anywhere (`td.break-anywhere`: a SHA256 or a
+  long path ran off a 700 px panel); `.panel-busy` (base.css's
   `.progress-bar`, fixed along the top) slides while a query runs and fills
   when the pass reports progress (StatsPanel forwards `onProgress` as
   `progress {id, fraction}`; "Running tshark… 42%"). `#stats-stop` (beside
@@ -3078,8 +3086,10 @@ mtime_ns)`), merged by key, plus `sources` rows (`error` when tshark
   before it keep it before the same capture); `missing` captures unchecked; loading
   clears the preset choice, else the preset overwrote the setup's
   destinations); then a
-  table of the recorded targets (checkbox, counts, retransmissions and gaps
-  as notes) with an IP and a port input per row, filled from the
+  table of the recorded targets (checkbox, the target, its destination IP
+  and port inputs, then protocol, counts, Sent, Received and Result with
+  retransmissions and gaps as notes: the inputs came after the counts and
+  were off a 700 px panel's edge), filled from the
   destination used last for that key (globalState
   `pcapViewer.replay.destinations`, `rememberDestinations`, 200), else
   127.0.0.1 and the recorded port; _Same IP for All_; Packets (all, or the

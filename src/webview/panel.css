@@ -198,6 +198,11 @@ table.stats td.wrap {
   white-space: normal;
 }
 
+/* Capture File Properties' values: a SHA256 or a long path wraps in a narrow panel. */
+table.stats td.break-anywhere {
+  overflow-wrap: anywhere;
+}
+
 /* Protocol Hierarchy's shares: a bar before the number. */
 table.stats td.pct .pct-meter {
   display: inline-block;
@@ -965,6 +970,77 @@ table.rules .empty-rules {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--vscode-descriptionForeground);
+}
+
+/*
+ * A wide table scrolled sideways (HTTP Requests' paths, TLS Servers'
+ * versions, Conversations' counts in a narrow panel) keeps its first column
+ * in place, so each row is still known by it (stats.js toggles .scrolled-x
+ * on the results). Only while scrolled: the pinned cell paints its row's
+ * background over the panel's (--row-bg, an opaque base under a possibly
+ * translucent hover or selection colour) and draws the row's ring itself,
+ * since it covers the row's own on that cell.
+ */
+.results.scrolled-x table.stats {
+  --row-bg: transparent;
+  --pin-base: var(--vscode-editor-background, Canvas);
+}
+
+.results.scrolled-x table.stats tbody tr:hover {
+  --row-bg: var(--vscode-list-hoverBackground, transparent);
+}
+
+.results.scrolled-x table.stats tbody tr.selected {
+  --row-bg: var(--vscode-list-activeSelectionBackground, transparent);
+}
+
+.results.scrolled-x table.stats[tabindex]:not(:focus) tbody tr.selected {
+  --row-bg: var(--vscode-list-inactiveSelectionBackground, transparent);
+}
+
+.results.scrolled-x table.stats :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-shadow: inset -1px 0 0 var(--border);
+}
+
+.results.scrolled-x table.stats th:first-child {
+  z-index: 2; /* (above the pinned cells and the header row) */
+}
+
+.results.scrolled-x table.stats th:first-child:hover {
+  background:
+    linear-gradient(var(--vscode-list-hoverBackground), var(--vscode-list-hoverBackground)),
+    color-mix(in srgb, var(--vscode-foreground, #888) 5%, var(--vscode-editor-background, Canvas));
+}
+
+.results.scrolled-x table.stats td:first-child {
+  background: linear-gradient(var(--row-bg), var(--row-bg)), var(--pin-base);
+}
+
+body:not(.vscode-high-contrast):not(.vscode-high-contrast-light)
+  .results.scrolled-x
+  table.stats[tabindex]:not(:focus)
+  tbody
+  tr.selected
+  td:first-child {
+  box-shadow:
+    inset -1px 0 0 var(--border),
+    inset 1px 1px 0 color-mix(in srgb, var(--vscode-focusBorder) 75%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--vscode-focusBorder) 75%, transparent);
+}
+
+:is(.vscode-high-contrast, .vscode-high-contrast-light)
+  .results.scrolled-x
+  table.stats
+  tbody
+  tr.selected
+  td:first-child {
+  box-shadow:
+    inset -1px 0 0 var(--border),
+    inset 1px 1px 0 var(--hc-active),
+    inset 0 -1px 0 var(--hc-active);
 }
 
 table.stats caption {
